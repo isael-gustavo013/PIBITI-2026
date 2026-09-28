@@ -1,0 +1,41 @@
+import streamlit as st
+
+from graficos import grafico_totais
+from paginas import estudantes
+
+
+def renderizar(dados, cor, cores):
+    situacao, evolucao = st.tabs(("Visão Geral", "Filtrado por Sexo"))
+
+    with situacao:
+        _renderizar_situacao(dados, cor)
+
+    with evolucao:
+        estudantes.renderizar(dados, cores, "linha")
+
+
+def _renderizar_situacao(dados, cor):
+    totais = dados["totais"]["Estudantes ativos"]
+    anos = dados["totais"]["Ano"]
+    indice_pico = totais.idxmax()
+    st.markdown('<div class="section-label">Resumo do período</div>', unsafe_allow_html=True)
+    cartoes = st.columns(3)
+    media_formatada = f"{totais.mean():,.1f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    cartoes[0].markdown(
+        '<div class="summary-card"><div class="label">Média anual de estudantes ativos</div>'
+        f'<div class="value">{media_formatada}</div></div>',
+        unsafe_allow_html=True,
+    )
+    cartoes[1].markdown(
+        '<div class="summary-card red"><div class="label">Maior número em um ano</div>'
+        f'<div class="value">{int(anos.loc[indice_pico])} · {int(totais.loc[indice_pico])}</div></div>',
+        unsafe_allow_html=True,
+    )
+    cartoes[2].markdown(
+        f'<div class="summary-card"><div class="label">Ativos em {int(anos.iloc[-1])}</div>'
+        f'<div class="value">{int(totais.iloc[-1])}</div></div>',
+        unsafe_allow_html=True,
+    )
+    st.markdown("### Estudantes ativos por ano")
+    st.caption("Visão agregada de todos os anos disponíveis na planilha.")
+    st.altair_chart(grafico_totais(dados, cor), use_container_width=True)

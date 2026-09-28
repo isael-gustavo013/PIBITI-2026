@@ -1,0 +1,9 @@
+[theme]
+font = "Roboto:https://fonts.googleapis.com/css2?family=Roboto:wght@100..900&display=swap, sans-serif"
+headingFont = "Roboto:https://fonts.googleapis.com/css2?family=Roboto:wght@100..900&display=swap, sans-serif"
+codeFont = "Roboto:https://fonts.googleapis.com/css2?family=Roboto:wght@100..900&display=swap, sans-serif"
+
+[theme.sidebar]
+font = "Roboto:https://fonts.googleapis.com/css2?family=Roboto:wght@100..900&display=swap, sans-serif"
+headingFont = "Roboto:https://fonts.googleapis.com/css2?family=Roboto:wght@100..900&display=swap, sans-serif"
+codeFont = "Roboto:https://fonts.googleapis.com/css2?family=Roboto:wght@100..900&display=swap, sans-serif"

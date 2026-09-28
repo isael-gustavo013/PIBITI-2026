@@ -1,0 +1,124 @@
+"""Construtores dos gráficos do painel."""
+
+import altair as alt
+import pandas as pd
+
+
+def configurar_fonte(chart):
+    fonte = "Roboto"
+    return (
+        chart.configure(font=fonte)
+        .configure_axis(labelFont=fonte, titleFont=fonte)
+        .configure_legend(labelFont=fonte, titleFont=fonte)
+        .configure_title(font=fonte)
+    )
+
+
+def dados_por_sexo(dados):
+    return dados["por_sexo"].melt(
+        id_vars="Ano", var_name="Sexo", value_name="Numero_Alunos"
+    )
+
+
+def grafico_totais(dados, cor):
+    chart = (
+        alt.Chart(dados["totais"])
+        .mark_line(point=True, strokeWidth=3, color=cor)
+        .encode(
+            x=alt.X("Ano:Q", title="Ano", axis=alt.Axis(values=dados["anos"], labelAngle=-45)),
+            y=alt.Y("Estudantes ativos:Q", title="Número de estudantes", scale=alt.Scale(domainMin=0)),
+            tooltip=[alt.Tooltip("Ano:Q", title="Ano", format=".0f"), alt.Tooltip("Estudantes ativos:Q", format=",.0f")],
+        )
+        .properties(height=420)
+    )
+    return configurar_fonte(chart)
+
+
+def grafico_sexo(dados, cores, tipo="linha"):
+    resumo = dados_por_sexo(dados)
+    sexos = dados["sexos"]
+    cores_selecionadas = [cores.get(sexo, "#718096") for sexo in sexos]
+    maximo = max(int(resumo["Numero_Alunos"].max()), 0)
+    ticks_y = list(range(0, maximo + 11, 10)) or [0, 10]
+    eixos = {
+        "y": alt.Y(
+            "Numero_Alunos:Q", title="Número de estudantes",
+            scale=alt.Scale(domainMin=0), axis=alt.Axis(values=ticks_y, grid=True),
+        ),
+        "color": alt.Color(
+            "Sexo:N", title="Sexo", sort=sexos,
+            scale=alt.Scale(domain=sexos, range=cores_selecionadas),
+        ),
+        "tooltip": [
+            alt.Tooltip("Ano:Q", title="Ano", format=".0f"),
+            alt.Tooltip("Sexo:N", title="Sexo"),
+            alt.Tooltip("Numero_Alunos:Q", title="Estudantes", format=",.0f"),
+        ],
+    }
+    chart = alt.Chart(resumo)
+    if tipo == "linha":
+        chart = chart.mark_line(point=True, strokeWidth=3).encode(
+            x=alt.X("Ano:Q", title="Ano", axis=alt.Axis(values=dados["anos"], labelAngle=-45)),
+            y=eixos["y"], color=eixos["color"], tooltip=eixos["tooltip"],
+        )
+    else:
+        chart = chart.mark_bar().encode(
+            x=alt.X("Ano:O", title="Ano", sort=dados["anos"], axis=alt.Axis(labelAngle=-45)),
+            xOffset=alt.XOffset("Sexo:N", sort=sexos),
+            y=eixos["y"], color=eixos["color"],
+            tooltip=[
+                alt.Tooltip("Ano:O", title="Ano"),
+                alt.Tooltip("Sexo:N", title="Sexo"),
+                alt.Tooltip("Numero_Alunos:Q", title="Estudantes", format=",.0f"),
+            ],
+        )
+    return configurar_fonte(chart.properties(height=480))
+
+
+def grafico_resumo_alunos(dados, cores):
+    resumo = dados["resumo_alunos"]
+    indicadores = pd.DataFrame(
+        [
+            ("Ativos · feminino", resumo["ativos"]["Feminino"], "Feminino"),
+            ("Ativos · masculino", resumo["ativos"]["Masculino"], "Masculino"),
+            ("Com êxito · feminino", resumo["com_exito"]["Feminino"], "Feminino"),
+            ("Com êxito · masculino", resumo["com_exito"]["Masculino"], "Masculino"),
+            ("Sem êxito", resumo["sem_exito"], "Sem êxito"),
+        ],
+        columns=["Indicador", "Quantidade", "Grupo"],
+    )
+    grupos = ["Feminino", "Masculino", "Sem êxito"]
+    cores_grupo = [
+        cores.get("Feminino", "#d62828"),
+        cores.get("Masculino", "#17602f"),
+        "#e58a18",
+    ]
+    chart = (
+        alt.Chart(indicadores)
+        .mark_bar(cornerRadiusEnd=4)
+        .encode(
+            x=alt.X("Quantidade:Q", title="Número de alunos", scale=alt.Scale(domainMin=0)),
+            y=alt.Y(
+                "Indicador:N",
+                title=None,
+                sort=[
+                    "Ativos · masculino",
+                    "Ativos · feminino",
+                    "Com êxito · masculino",
+                    "Com êxito · feminino",
+                    "Sem êxito",
+                ],
+            ),
+            color=alt.Color(
+                "Grupo:N", title=None,
+                scale=alt.Scale(domain=grupos, range=cores_grupo),
+                legend=None,
+            ),
+            tooltip=[
+                alt.Tooltip("Indicador:N", title="Indicador"),
+                alt.Tooltip("Quantidade:Q", title="Alunos", format=",.0f"),
+            ],
+        )
+        .properties(height=320)
+    )
+    return configurar_fonte(chart)
