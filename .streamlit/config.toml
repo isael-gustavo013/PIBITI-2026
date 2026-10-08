@@ -1,9 +1,13 @@
 [theme]
-font = "Roboto:https://fonts.googleapis.com/css2?family=Roboto:wght@100..900&display=swap, sans-serif"
-headingFont = "Roboto:https://fonts.googleapis.com/css2?family=Roboto:wght@100..900&display=swap, sans-serif"
-codeFont = "Roboto:https://fonts.googleapis.com/css2?family=Roboto:wght@100..900&display=swap, sans-serif"
+primaryColor = "#185F28"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F2F2F2"
+textColor = "#000000"
+font = "sans-serif"
+headingFont = "sans-serif"
+codeFont = "monospace"
 
 [theme.sidebar]
-font = "Roboto:https://fonts.googleapis.com/css2?family=Roboto:wght@100..900&display=swap, sans-serif"
-headingFont = "Roboto:https://fonts.googleapis.com/css2?family=Roboto:wght@100..900&display=swap, sans-serif"
-codeFont = "Roboto:https://fonts.googleapis.com/css2?family=Roboto:wght@100..900&display=swap, sans-serif"
+font = "sans-serif"
+headingFont = "sans-serif"
+codeFont = "monospace"

@@ -8,6 +8,7 @@ import pandas as pd
 import ppconfig as config
 
 
+# Normalização de status, datas e campos usados na leitura da planilha.
 def normalizar(texto):
     texto = unicodedata.normalize("NFKD", str(texto))
     texto = "".join(c for c in texto if not unicodedata.combining(c))
@@ -36,6 +37,28 @@ def rotulo_sexo(valor):
     return {"F": "Feminino", "M": "Masculino"}.get(valor, valor or "Não informado")
 
 
+def localizar_coluna_cor_pele(colunas):
+    """Localiza nomes comuns para o campo de cor/raça na planilha."""
+    for coluna in colunas:
+        nome = normalizar(coluna).replace("_", " ")
+        if any(chave in nome for chave in ("desc cor", "cor da pele", "cor pele", "raca/cor", "raca cor", "cor raca", "raca", "etnia")):
+            return coluna
+    return None
+
+
+def rotulo_cor_pele(valor):
+    if pd.isna(valor) or not str(valor).strip():
+        return "Não Informado"
+    valor = str(valor).strip()
+    if normalizar(valor) in {
+        "nao dispoe da informacao",
+        "nao quis declarar cor/raca",
+    }:
+        return "Não Informado"
+    return valor
+
+
+# Resumos por aluno único para tabelas e indicadores gerais.
 def resumo_alunos(df):
     """Resume pessoas únicas pelo registro de matrícula com evento mais recente."""
     por_aluno = {}
@@ -60,13 +83,18 @@ def resumo_alunos(df):
 
     contagens = {
         "total": len(por_aluno),
+        "sexo_total": {"Feminino": 0, "Masculino": 0},
         "ativos": {"Feminino": 0, "Masculino": 0},
         "com_exito": {"Feminino": 0, "Masculino": 0},
         "sem_exito": 0,
+        "sem_exito_por_sexo": {"Feminino": 0, "Masculino": 0},
         "cancelamento_voluntario": 0,
+        "cancelamento_voluntario_por_sexo": {"Feminino": 0, "Masculino": 0},
     }
     for _, linha in por_aluno.values():
         sexo = rotulo_sexo(linha.get(config.SEX_COLUMN))
+        if sexo in contagens["sexo_total"]:
+            contagens["sexo_total"][sexo] += 1
         status = normalizar(linha.get(config.PERIOD_STATUS_COLUMN, ""))
         conclusao = converter_datas(pd.Series([linha.get(config.COMPLETION_DATE_COLUMN)]))[0]
         if pd.notna(conclusao) or status.startswith("concluiu"):
@@ -74,16 +102,58 @@ def resumo_alunos(df):
                 contagens["com_exito"][sexo] += 1
         elif status in {"abandonou", "cancelou compulsorio"}:
             contagens["sem_exito"] += 1
+            if sexo in contagens["sem_exito_por_sexo"]:
+                contagens["sem_exito_por_sexo"][sexo] += 1
         elif status == "cancelou":
             contagens["cancelamento_voluntario"] += 1
+            if sexo in contagens["cancelamento_voluntario_por_sexo"]:
+                contagens["cancelamento_voluntario_por_sexo"][sexo] += 1
         elif sexo in contagens["ativos"]:
             contagens["ativos"][sexo] += 1
     return contagens
 
 
+# Contagem por linha da planilha para a seção Situação de Matrícula.
+def resumo_situacoes_matricula(df):
+    """Conta cada registro de matrícula por situação e sexo."""
+    contagens = {}
+    for _, linha in df.iterrows():
+        status = normalizar(linha.get(config.PERIOD_STATUS_COLUMN, ""))
+        sexo = rotulo_sexo(linha.get(config.SEX_COLUMN))
+        if "cancel" in status:
+            situacao = "Cancelado"
+        elif any(marcador in status for marcador in ("aband", "desist")):
+            situacao = "Abandono"
+        elif "tranc" in status:
+            situacao = "Trancado"
+        elif "concluiu" in status:
+            situacao = "Formado"
+        elif "concludente" in status:
+            situacao = "Concludente"
+        elif status in {"aprovado", "matriculado", "em aberto", "pediu vinculo institucional"}:
+            situacao = "Matriculado"
+        else:
+            situacao = "Outros"
+        chave = (situacao, sexo)
+        contagens[chave] = contagens.get(chave, 0) + 1
+
+    ordem = ["Cancelado", "Abandono", "Trancado", "Matriculado", "Concludente", "Formado", "Outros"]
+    return pd.DataFrame([
+        {
+            "Situação": situacao,
+            "Sexo": sexo,
+            "Matrículas": quantidade,
+            "Ordem": ordem.index(situacao),
+        }
+        for (situacao, sexo), quantidade in contagens.items()
+    ])
+
+
+# Prepara os conjuntos de dados usados pelas páginas e pelos gráficos.
 def carregar_dados():
     """Lê a planilha e retorna totais anuais e séries separadas por sexo."""
     df = pd.read_csv(config.DATA_URL, sep=";", encoding="latin1")
+    coluna_cor_pele = localizar_coluna_cor_pele(df.columns)
     resumo = resumo_alunos(df)
     colunas_necessarias = [
         config.START_YEAR_COLUMN,
@@ -163,13 +233,14 @@ def carregar_dados():
         else:
             id_aluno = f"registro-{indice}"
         sexo = rotulo_sexo(linha[config.SEX_COLUMN])
+        cor_pele = rotulo_cor_pele(linha[coluna_cor_pele]) if coluna_cor_pele else "Não informado"
         registros.extend(
-            {"Cod_Aluno": id_aluno, "Ano": ano, "Sexo": sexo}
+            {"Cod_Aluno": id_aluno, "Ano": ano, "Sexo": sexo, "Cor_Pele": cor_pele}
             for ano in anos_ativos
             if ano in anos_grafico
         )
 
-    alunos_ano = pd.DataFrame(registros, columns=["Cod_Aluno", "Ano", "Sexo"])
+    alunos_ano = pd.DataFrame(registros, columns=["Cod_Aluno", "Ano", "Sexo", "Cor_Pele"])
     if alunos_ano.empty:
         contagem = pd.DataFrame(columns=["Ano", "Sexo", "Numero_Alunos"])
     else:
@@ -190,5 +261,26 @@ def carregar_dados():
     )
     serie.index.name = "Ano"
     por_sexo = serie.reset_index()
+    contagem_cor_pele = (
+        alunos_ano.drop_duplicates(subset=["Cod_Aluno", "Ano"])
+        .groupby(["Ano", "Cor_Pele"]).size().rename("Numero_Alunos").reset_index()
+        if not alunos_ano.empty
+        else pd.DataFrame(columns=["Ano", "Cor_Pele", "Numero_Alunos"])
+    )
+    cores_pele = sorted(contagem_cor_pele["Cor_Pele"].unique().tolist())
+    serie_cor_pele = (
+        contagem_cor_pele.pivot(index="Ano", columns="Cor_Pele", values="Numero_Alunos")
+        .reindex(index=anos_grafico, columns=cores_pele, fill_value=0).fillna(0).astype(int)
+    )
+    serie_cor_pele.index.name = "Ano"
     totais = pd.DataFrame({"Ano": anos_grafico, "Estudantes ativos": serie.sum(axis=1).to_list()})
-    return {"anos": anos_grafico, "sexos": sexos, "por_sexo": por_sexo, "totais": totais, "resumo_alunos": resumo}
+    return {
+        "anos": anos_grafico,
+        "sexos": sexos,
+        "por_sexo": por_sexo,
+        "por_cor_pele": serie_cor_pele.reset_index(),
+        "cores_pele": cores_pele,
+        "totais": totais,
+        "resumo_alunos": resumo,
+        "situacoes_matricula": resumo_situacoes_matricula(df),
+    }

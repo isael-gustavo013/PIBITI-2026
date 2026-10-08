@@ -4,12 +4,19 @@ import altair as alt
 import pandas as pd
 
 
+# Configuração visual compartilhada pelos gráficos.
 def configurar_fonte(chart):
-    fonte = "Roboto"
+    fonte = "Segoe UI"
     return (
         chart.configure(font=fonte)
-        .configure_axis(labelFont=fonte, titleFont=fonte)
-        .configure_legend(labelFont=fonte, titleFont=fonte)
+        .configure_axis(
+            labelFont=fonte, titleFont=fonte,
+            labelColor="#585C5D", titleColor="#000000",
+        )
+        .configure_legend(
+            labelFont=fonte, titleFont=fonte,
+            labelColor="#000000", titleColor="#000000",
+        )
         .configure_title(font=fonte)
     )
 
@@ -20,12 +27,13 @@ def dados_por_sexo(dados):
     )
 
 
+# Gráfico da evolução do total de estudantes por ano.
 def grafico_totais(dados, cor):
     chart = (
         alt.Chart(dados["totais"])
         .mark_line(point=True, strokeWidth=3, color=cor)
         .encode(
-            x=alt.X("Ano:Q", title="Ano", axis=alt.Axis(values=dados["anos"], labelAngle=-45)),
+            x=alt.X("Ano:Q", title="Ano", axis=alt.Axis(values=dados["anos"], labelAngle=-45, format="d")),
             y=alt.Y("Estudantes ativos:Q", title="Número de estudantes", scale=alt.Scale(domainMin=0)),
             tooltip=[alt.Tooltip("Ano:Q", title="Ano", format=".0f"), alt.Tooltip("Estudantes ativos:Q", format=",.0f")],
         )
@@ -34,6 +42,7 @@ def grafico_totais(dados, cor):
     return configurar_fonte(chart)
 
 
+# Gráficos anuais separados por sexo, em linha ou barras.
 def grafico_sexo(dados, cores, tipo="linha"):
     resumo = dados_por_sexo(dados)
     sexos = dados["sexos"]
@@ -58,7 +67,7 @@ def grafico_sexo(dados, cores, tipo="linha"):
     chart = alt.Chart(resumo)
     if tipo == "linha":
         chart = chart.mark_line(point=True, strokeWidth=3).encode(
-            x=alt.X("Ano:Q", title="Ano", axis=alt.Axis(values=dados["anos"], labelAngle=-45)),
+            x=alt.X("Ano:Q", title="Ano", axis=alt.Axis(values=dados["anos"], labelAngle=-45, format="d")),
             y=eixos["y"], color=eixos["color"], tooltip=eixos["tooltip"],
         )
     else:
@@ -75,6 +84,49 @@ def grafico_sexo(dados, cores, tipo="linha"):
     return configurar_fonte(chart.properties(height=480))
 
 
+def grafico_cor_pele(dados, tipo="barras"):
+    """Compara a quantidade anual de estudantes por cor/raça informada."""
+    grupos = dados["cores_pele"] or ["Não informado"]
+    resumo = dados["por_cor_pele"].melt(
+        id_vars="Ano", var_name="Cor_Pele", value_name="Numero_Alunos"
+    )
+    paleta_por_grupo = {
+        "Amarela": "#E5B923",
+        "Branca": "#D9D9D9",
+        "Parda": "#B87333",
+        "Preta": "#242424",
+        "Não Informado": "#64748B",
+    }
+    paleta = ["#1976A5", "#185F28", "#E87516", "#8E44AD", "#C0392B", "#63776b"]
+    escala = alt.Scale(
+        domain=grupos,
+        range=[paleta_por_grupo.get(grupo, paleta[i % len(paleta)]) for i, grupo in enumerate(grupos)],
+    )
+    chart = alt.Chart(resumo)
+    if tipo == "linha":
+        chart = chart.mark_line(point=True, strokeWidth=3).encode(
+            x=alt.X("Ano:Q", title="Ano", axis=alt.Axis(values=dados["anos"], labelAngle=-45, format="d")),
+            y=alt.Y("Numero_Alunos:Q", title="Número de estudantes", scale=alt.Scale(domainMin=0)),
+            color=alt.Color("Cor_Pele:N", title="Cor de Pele", sort=grupos, scale=escala),
+        )
+    else:
+        chart = chart.mark_bar().encode(
+            x=alt.X("Ano:O", title="Ano", sort=dados["anos"], axis=alt.Axis(labelAngle=-45)),
+            y=alt.Y(
+                "Numero_Alunos:Q", title="Número de estudantes",
+                scale=alt.Scale(domainMin=0), stack="zero",
+            ),
+            color=alt.Color("Cor_Pele:N", title="Cor de Pele", sort=grupos, scale=escala),
+        )
+    chart = chart.encode(tooltip=[
+        alt.Tooltip("Ano:Q", title="Ano", format=".0f"),
+        alt.Tooltip("Cor_Pele:N", title="Cor de Pele"),
+        alt.Tooltip("Numero_Alunos:Q", title="Estudantes", format=",.0f"),
+    ])
+    return configurar_fonte(chart.properties(height=480))
+
+
+# Gráfico de indicadores resumidos por grupo.
 def grafico_resumo_alunos(dados, cores):
     resumo = dados["resumo_alunos"]
     indicadores = pd.DataFrame(
@@ -89,9 +141,9 @@ def grafico_resumo_alunos(dados, cores):
     )
     grupos = ["Feminino", "Masculino", "Sem êxito"]
     cores_grupo = [
-        cores.get("Feminino", "#d62828"),
-        cores.get("Masculino", "#17602f"),
-        "#e58a18",
+        cores.get("Feminino", "#1976A5"),
+        cores.get("Masculino", "#185F28"),
+        "#E87516",
     ]
     chart = (
         alt.Chart(indicadores)

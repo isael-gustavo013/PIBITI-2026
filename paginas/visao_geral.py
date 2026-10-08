@@ -5,6 +5,7 @@ from paginas import estudantes
 
 
 def renderizar(dados, cor, cores):
+    # Indicadores gerais e gráfico de evolução anual.
     situacao, evolucao = st.tabs(("Visão Geral", "Filtrado por Sexo"))
 
     with situacao:
@@ -27,7 +28,7 @@ def _renderizar_situacao(dados, cor):
         unsafe_allow_html=True,
     )
     cartoes[1].markdown(
-        '<div class="summary-card red"><div class="label">Maior número em um ano</div>'
+        '<div class="summary-card info"><div class="label">Maior número em um ano</div>'
         f'<div class="value">{int(anos.loc[indice_pico])} · {int(totais.loc[indice_pico])}</div></div>',
         unsafe_allow_html=True,
     )
