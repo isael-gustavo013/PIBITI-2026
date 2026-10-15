@@ -4,6 +4,7 @@ import base64
 from pathlib import Path
 
 import streamlit as st
+import ppconfig as config
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 LOGO = base64.b64encode((ASSETS / "ifce_logo.png").read_bytes()).decode("ascii")
@@ -13,7 +14,6 @@ DESTINOS = [
     (":material/chat_bubble:", "Apresentação"),
     (":material/menu_book:", "Legenda"),
     (":material/dashboard:", "Visão geral"),
-    (":material/bar_chart:", "Gráfico de barras"),
     (":material/fact_check:", "Situação de Matrícula"),
 ]
 
@@ -100,7 +100,7 @@ section.main {
 }
 .home-hero-copy p { margin: 0; color: #585C5D; font-size: 1.25rem; }
 
-/* Faixa expansível, com a ponta alinhada ao corte diagonal da foto. */
+/* Faixa de acesso, com a ponta alinhada ao corte diagonal da foto. */
 .home-faixa {
     position: absolute;
     z-index: 1;
@@ -113,8 +113,9 @@ section.main {
     border: 0;
     background: none;
     clip-path: polygon(0 0, 91.31% 0, 100% 100%, 0 100%);
+    cursor: pointer;
 }
-.home-faixa summary {
+.faixa-conteudo {
     position: relative;
     display: flex;
     align-items: center;
@@ -130,9 +131,7 @@ section.main {
     -webkit-tap-highlight-color: transparent;
     transition: background .2s ease;
 }
-.home-faixa summary::-webkit-details-marker { display: none; }
-.home-faixa summary::marker { content: ""; }
-.home-faixa summary:hover { background: #1F7A34; }
+.home-faixa:hover .faixa-conteudo { background: #1F7A34; }
 .faixa-texto {
     display: flex;
     align-items: center;
@@ -154,21 +153,62 @@ section.main {
 .faixa-titulo { display: flex; flex-direction: column; gap: .3rem; }
 .faixa-titulo strong { font-size: 1.2rem; line-height: 1.25; }
 .faixa-titulo small { font-size: .8rem; opacity: .85; }
-.home-faixa[open] .faixa-texto {
-    opacity: 0;
-    transform: translateY(-10px);
-}
-.faixa-fechar {
-    position: absolute;
-    top: .7rem;
-    right: 9%;
-    font-size: 1rem;
-    opacity: 0;
-    transition: opacity .3s ease .15s;
-}
-.home-faixa[open] .faixa-fechar { opacity: 1; }
+.modo-login .home-faixa,
+.modo-menu .home-faixa { visibility: hidden; }
 
-/* Botões Streamlit posicionados sobre a faixa quando ela está aberta. */
+/* O widget transparente torna a faixa clicável pelo Streamlit. */
+.st-key-abrir-acesso {
+    position: fixed;
+    z-index: 5;
+    top: 58%;
+    left: 0;
+    width: 77.31%;
+    height: 30%;
+    clip-path: polygon(0 0, 91.31% 0, 100% 100%, 0 100%);
+}
+.st-key-abrir-acesso > div,
+.st-key-abrir-acesso [data-testid="stButton"] { width: 100%; height: 100%; }
+.st-key-abrir-acesso button {
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    opacity: 0 !important;
+    cursor: pointer;
+}
+
+/* Formulário e seções ocupam a região da faixa. */
+.st-key-login-painel {
+    position: fixed;
+    z-index: 7;
+    top: 58%;
+    left: 0;
+    width: 77.31%;
+    height: 30%;
+    overflow: hidden;
+    box-sizing: border-box;
+    padding: .8rem 10% .8rem 2rem;
+    color: #FFFFFF;
+    background: #185F28;
+    clip-path: polygon(0 0, 91.31% 0, 100% 100%, 0 100%);
+}
+.st-key-login-painel h3,
+.st-key-login-painel p,
+.st-key-login-painel label { color: #FFFFFF !important; }
+.st-key-login-painel h3 { margin: 0 0 .25rem; font-size: 1.05rem; }
+.st-key-login-painel [data-testid="stForm"] {
+    padding: 0 !important;
+    border: 0 !important;
+}
+.st-key-login-painel [data-testid="stTextInput"] { margin-bottom: .35rem; }
+.st-key-login-painel input { min-height: 2.2rem; }
+.st-key-login-painel button {
+    min-height: 2.2rem !important;
+    height: 2.2rem !important;
+    background: #FFFFFF !important;
+    color: #185F28 !important;
+}
+.st-key-login-painel button * { color: #185F28 !important; }
+
 .st-key-opcoes {
     position: fixed;
     z-index: 5;
@@ -179,35 +219,15 @@ section.main {
     clip-path: polygon(0 0, 91.31% 0, 100% 100%, 0 100%);
     box-sizing: border-box;
     display: grid !important;
-    grid-template-columns: repeat(3, 1fr) !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     grid-auto-rows: min-content;
     align-content: center;
     gap: .6rem .8rem !important;
     padding: 1rem 7% 1rem 2rem !important;
-    pointer-events: none;
-    visibility: hidden;
-    transition: visibility 0s linear .35s;
+    pointer-events: auto;
+    background: #185F28;
 }
-body:has(.home-faixa[open]) .st-key-opcoes {
-    visibility: visible;
-    transition-delay: 0s;
-}
-.st-key-opcoes > div {
-    width: 100%;
-    opacity: 0;
-    transform: translateY(12px);
-    transition: opacity .3s ease, transform .3s ease;
-}
-body:has(.home-faixa[open]) .st-key-opcoes > div {
-    opacity: 1;
-    transform: none;
-}
-body:has(.home-faixa[open]) .st-key-opcoes > div:nth-child(1) { transition-delay: .10s; }
-body:has(.home-faixa[open]) .st-key-opcoes > div:nth-child(2) { transition-delay: .16s; }
-body:has(.home-faixa[open]) .st-key-opcoes > div:nth-child(3) { transition-delay: .22s; }
-body:has(.home-faixa[open]) .st-key-opcoes > div:nth-child(4) { transition-delay: .28s; }
-body:has(.home-faixa[open]) .st-key-opcoes > div:nth-child(5) { transition-delay: .34s; }
-body:has(.home-faixa[open]) .st-key-opcoes > div:nth-child(6) { transition-delay: .40s; }
+.st-key-opcoes > div { width: 100%; }
 .st-key-opcoes > div:first-child { grid-column: 1 / -1; }
 .st-key-opcoes > div:first-child p {
     margin: 0;
@@ -219,6 +239,8 @@ body:has(.home-faixa[open]) .st-key-opcoes > div:nth-child(6) { transition-delay
 }
 .st-key-opcoes button {
     width: 100% !important;
+    height: 54px !important;
+    min-height: 54px !important;
     pointer-events: auto;
     background: rgba(255, 255, 255, .12) !important;
     border: 1px solid rgba(255, 255, 255, .55) !important;
@@ -232,6 +254,21 @@ body:has(.home-faixa[open]) .st-key-opcoes > div:nth-child(6) { transition-delay
 .st-key-opcoes button:hover *,
 .st-key-opcoes button:focus *,
 .st-key-opcoes button:active * { color: #185F28 !important; }
+.st-key-fechar-menu {
+    position: fixed;
+    z-index: 8;
+    top: calc(58% + .45rem);
+    right: 10%;
+}
+.st-key-fechar-menu button {
+    width: 2.2rem !important;
+    min-height: 2.2rem !important;
+    height: 2.2rem !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: 1px solid rgba(255,255,255,.75) !important;
+    color: #FFFFFF !important;
+}
 
 @media (max-width: 700px) {
     .home-brand { top: 1rem; left: 1rem; }
@@ -245,24 +282,37 @@ body:has(.home-faixa[open]) .st-key-opcoes > div:nth-child(6) { transition-delay
     .home-hero-copy h1 { font-size: 1.55rem; }
     .home-hero-copy p { font-size: .9rem; }
     .home-faixa { top: 58%; width: 56%; height: 36%; clip-path: none; }
-    .home-faixa summary { padding: 0 .6rem; }
+    .faixa-conteudo { padding: 0 .6rem; }
     .faixa-texto { flex-direction: column; gap: .5rem; text-align: center; }
     .faixa-mark { width: 2.4rem; height: 2.4rem; font-size: 1.1rem; }
     .faixa-titulo strong { font-size: .95rem; }
-    .faixa-fechar { right: .8rem; }
+    .st-key-abrir-acesso,
+    .st-key-login-painel,
     .st-key-opcoes {
         top: 58%;
         width: 56%;
         height: 36%;
+    }
+    .st-key-login-painel {
+        padding: .5rem .6rem;
+        clip-path: none;
+    }
+    .st-key-login-painel h3 { font-size: .9rem; }
+    .st-key-login-painel [data-testid="stTextInput"] label { display: none; }
+    .st-key-login-painel input { min-height: 1.8rem; }
+    .st-key-opcoes {
         grid-template-columns: repeat(2, 1fr) !important;
         gap: .4rem !important;
         padding: .8rem .6rem !important;
+        clip-path: none;
     }
     .st-key-opcoes button * { font-size: .72rem; }
+    .st-key-abrir-acesso { clip-path: none; }
+    .st-key-fechar-menu { top: calc(58% + .3rem); right: 45%; }
 }
 </style>
 
-<section class="home-hero">
+<section class="home-hero __ESTADO__">
     <img class="home-photo" src="data:image/jpeg;base64,__FOTO__"
          alt="Estudante universitária estudando em uma biblioteca">
     <div class="home-brand">
@@ -274,37 +324,92 @@ body:has(.home-faixa[open]) .st-key-opcoes > div:nth-child(6) { transition-delay
         <h1>Observatório de<br>estudantes do PPGCC</h1>
         <p>Uma visão da trajetória anual de estudantes ativos</p>
     </div>
-    <details class="home-faixa">
-        <summary>
+    <div class="home-faixa">
+        <div class="faixa-conteudo">
             <span class="faixa-texto">
                 <span class="faixa-mark" aria-hidden="true">↗</span>
                 <span class="faixa-titulo">
                     <strong>Indicadores acadêmicos<br>do PPGCC</strong>
-                    <small>Toque para explorar os dados</small>
+                    <small>Toque para entrar e explorar os dados</small>
                 </span>
             </span>
-            <span class="faixa-fechar" aria-hidden="true">✕</span>
-        </summary>
-    </details>
+        </div>
+    </div>
 </section>
 """
 
 
 def renderizar(navegar):
+    st.session_state.setdefault("autenticado", False)
+    st.session_state.setdefault("login_aberto", False)
+    st.session_state.setdefault("menu_aberto", False)
+
+    if st.session_state["autenticado"]:
+        estado = "modo-menu" if st.session_state["menu_aberto"] else "modo-inicial"
+    else:
+        estado = "modo-login" if st.session_state["login_aberto"] else "modo-inicial"
+
     st.markdown(
-        HERO.replace("__FOTO__", FOTO).replace("__LOGO__", LOGO),
+        HERO.replace("__FOTO__", FOTO)
+        .replace("__LOGO__", LOGO)
+        .replace("__ESTADO__", estado),
         unsafe_allow_html=True,
     )
 
-    with st.container(key="opcoes"):
-        st.markdown("Explore os dados")
-        for icone, titulo in DESTINOS:
-            st.button(
-                titulo,
-                key=f"abrir-{titulo}",
-                icon=icone,
-                use_container_width=True,
-                type="primary",
-                on_click=navegar,
-                args=(titulo,),
-            )
+    if not st.session_state["autenticado"] and not st.session_state["login_aberto"]:
+        with st.container(key="abrir-acesso"):
+            if st.button("Abrir login", key="acionar-acesso", use_container_width=True):
+                st.session_state["login_aberto"] = True
+                st.rerun()
+
+    if not st.session_state["autenticado"] and st.session_state["login_aberto"]:
+        with st.container(key="login-painel"):
+            st.markdown("### Acesso ao painel")
+            with st.form("formulario-login"):
+                col_usuario, col_senha = st.columns(2)
+                with col_usuario:
+                    usuario = st.text_input("Usuário", key="login-usuario")
+                with col_senha:
+                    senha = st.text_input("Senha", type="password", key="login-senha")
+                col_entrar, col_cancelar = st.columns(2)
+                with col_entrar:
+                    entrar = st.form_submit_button("Entrar", use_container_width=True)
+                with col_cancelar:
+                    cancelar = st.form_submit_button("Cancelar", use_container_width=True)
+
+            if entrar:
+                if usuario == config.TEST_LOGIN_USUARIO and senha == config.TEST_LOGIN_SENHA:
+                    st.session_state["autenticado"] = True
+                    st.session_state["login_aberto"] = False
+                    st.session_state["menu_aberto"] = True
+                    st.rerun()
+                else:
+                    st.toast("Senha ou usuário incorreto", icon="⚠️")
+
+            if cancelar:
+                st.session_state["login_aberto"] = False
+                st.rerun()
+
+    if st.session_state["autenticado"] and not st.session_state["menu_aberto"]:
+        with st.container(key="abrir-acesso"):
+            if st.button("Abrir seções", key="acionar-acesso", use_container_width=True):
+                st.session_state["menu_aberto"] = True
+                st.rerun()
+
+    if st.session_state["autenticado"] and st.session_state["menu_aberto"]:
+        with st.container(key="opcoes"):
+            st.markdown("Explore os dados")
+            for icone, titulo in DESTINOS:
+                st.button(
+                    titulo,
+                    key=f"abrir-{titulo}",
+                    icon=icone,
+                    use_container_width=True,
+                    type="primary",
+                    on_click=navegar,
+                    args=(titulo,),
+                )
+        with st.container(key="fechar-menu"):
+            if st.button("✕", key="fechar-secoes", help="Fechar seções"):
+                st.session_state["menu_aberto"] = False
+                st.rerun()

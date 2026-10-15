@@ -5,6 +5,9 @@ APP_TITLE = "Pesquisa de Dados"
 APP_ICON = "📊"
 APP_LAYOUT = "wide"
 DATA_URL = st.secrets["DATA_URL"]
+# Credenciais temporárias para testar o fluxo de acesso na tela inicial.
+TEST_LOGIN_USUARIO = "teste"
+TEST_LOGIN_SENHA = "teste123"
 START_YEAR_COLUMN = "ano_letivo_ini"
 CURRENT_YEAR_COLUMN = "Ano_Let_Atual"
 PERIOD_STATUS_COLUMN = "DESC_SIT_MATRICULA_PERIODO"

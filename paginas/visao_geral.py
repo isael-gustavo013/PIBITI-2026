@@ -5,14 +5,31 @@ from paginas import estudantes
 
 
 def renderizar(dados, cor, cores):
-    # Indicadores gerais e gráfico de evolução anual.
-    situacao, evolucao = st.tabs(("Visão Geral", "Filtrado por Sexo"))
+    # Cada conteúdo antes separado em Gráfico de barras fica como aba própria.
+    situacao, evolucao, barras_sexo, barras_pele, resumo_alunos = st.tabs(
+        (
+            "Visão Geral",
+            "Filtrado por Sexo",
+            "Barras por Sexo",
+            "Barras por Cor de Pele",
+            "Resumo de Alunos",
+        )
+    )
 
     with situacao:
         _renderizar_situacao(dados, cor)
 
     with evolucao:
         estudantes.renderizar(dados, cores, "linha")
+
+    with barras_sexo:
+        estudantes.renderizar(dados, cores, "barras")
+
+    with barras_pele:
+        estudantes.renderizar_grafico_cor_pele(dados)
+
+    with resumo_alunos:
+        estudantes.renderizar_resumo_alunos(dados, cores)
 
 
 def _renderizar_situacao(dados, cor):

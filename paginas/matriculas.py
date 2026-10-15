@@ -36,7 +36,7 @@ def _grafico_situacoes(df):
                 alt.Tooltip("Matrículas:Q", title="Matrículas", format=".0f"),
             ],
         )
-        .properties(height=493)
+        .properties(height=363)
         .configure(font="Segoe UI")
         .configure_axis(labelFont="Segoe UI", titleFont="Segoe UI",
             labelColor="#585C5D", titleColor="#000000")
@@ -61,7 +61,7 @@ def renderizar(dados):
         )
 
     st.title("Situação de Matrícula")
-    col_cards, col_chart = st.columns([1.2, 1], gap="medium")
+    col_cards, col_chart = st.columns([1.2, 1], gap="small")
 
     with col_cards:
         tabelas = [

@@ -117,24 +117,24 @@ def renderizar_estilos():
         .enrollment-total {{ background: #e6e8e9; }}
         .enrollment-note {{ color: #63776b; font-size: .78rem; padding: .15rem .8rem .65rem; }}
         .test-summary-table-wrap {{ background: #fff; border: 1px solid {verde};
-            border-radius: 11px; overflow: hidden; margin: 0 0 .85rem; }}
+            border-radius: 11px; overflow: hidden; margin: 0 0 .4rem; }}
         .test-summary-table-wrap h3, .test-chart-title {{ background: {verde}; color: #fff;
             border: 0; border-radius: 0; }}
         .test-summary-table-wrap h3, .test-chart-title {{
-            font-size: 1.22rem; font-weight: 600; line-height: 1.25; margin: 0; padding: .38rem .6rem; }}
+            font-size: 1rem; font-weight: 600; line-height: 1.2; margin: 0; padding: .28rem .55rem; }}
     .test-summary-table-wrap {{ padding: 0 !important; }}
     .test-summary-table-wrap .test-summary-table {{
         width: 100%; height: auto; margin: 0 !important; padding: 0 !important;
         border-collapse: collapse; border-spacing: 0; table-layout: fixed; color: #26352d; font-size: .88rem;
     }}
-    .test-summary-table th, .test-summary-table td {{
-        width: 33.333%; border: 1px solid #d7dfda; padding: .35rem .55rem; text-align: left; }}
+        .test-summary-table th, .test-summary-table td {{
+        width: 33.333%; border: 1px solid #d7dfda; padding: .25rem .45rem; text-align: left; }}
         .test-summary-table th {{ color: #68736d; background: #f7f9f7; font-weight: 500; }}
         .test-summary-table td {{ color: #26352d; }}
         .test-summary-table th:first-child, .test-summary-table td:first-child {{ border-left: 0; }}
         .test-summary-table th:last-child, .test-summary-table td:last-child {{ border-right: 0; }}
     .test-summary-table tbody tr:last-child td {{ border-bottom: 0 !important; }}
-        .test-chart-title {{ padding: .5rem .65rem; }}
+        .test-chart-title {{ font-size: .95rem; padding: .28rem .55rem; }}
     .st-key-test-chart-panel {{ border: 1px solid {verde} !important;
         border-radius: 12px !important; background: #fff !important;
         padding: 0; overflow: hidden;
@@ -147,7 +147,7 @@ def renderizar_estilos():
     .legend-item p {{ color: #26352d; line-height: 1.5; margin: 0; }}
     @media (max-width: 700px) {{ .legend-grid {{ grid-template-columns: 1fr; }} }}
         @media (max-width: 850px) {{
-            .test-summary-table-wrap h3, .test-chart-title {{ font-size: 1rem; }}
+            .test-summary-table-wrap h3 {{ font-size: 1rem; }}
         }}
         @media (max-width: 800px) {{ .enrollment-panel-grid {{ grid-template-columns: repeat(3, minmax(0, 1fr)); }}
             .enrollment-metric:nth-child(3n) {{ border-right: 0; }} }}
@@ -213,11 +213,6 @@ def pagina_visao_geral():
     visao_geral.renderizar(dados, verde, _cores_graficos())
 
 
-def pagina_grafico_barras():
-    dados = carregar_dados()
-    estudantes.renderizar(dados, _cores_graficos(), "barras")
-
-
 def pagina_situacao_matricula():
     dados = carregar_dados()
     matriculas.renderizar(dados)
@@ -241,10 +236,6 @@ def criar_paginas():
             pagina_visao_geral, title="Visão geral", icon=":material/dashboard:",
             url_path="visao-geral",
         ),
-        "Gráfico de barras": st.Page(
-            pagina_grafico_barras, title="Gráfico de barras", icon=":material/bar_chart:",
-            url_path="grafico-barras",
-        ),
         "Situação de Matrícula": st.Page(
             pagina_situacao_matricula, title="Situação de Matrícula",
             icon=":material/fact_check:", url_path="situacao-de-matricula",
@@ -266,6 +257,11 @@ def main():
     PAGINAS = criar_paginas()
     renderizar_estilos()
     atual = st.navigation(list(PAGINAS.values()), position="hidden")
+
+    # As demais seções só podem ser abertas depois do login nesta sessão.
+    if atual.title != "Início" and not st.session_state.get("autenticado", False):
+        st.switch_page(PAGINAS["Início"])
+
     renderizar_navegacao(atual)
 
     if atual.title == "Início":
