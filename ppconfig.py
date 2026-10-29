@@ -4,7 +4,7 @@ import streamlit as st
 APP_TITLE = "Pesquisa de Dados"
 APP_ICON = "📊"
 APP_LAYOUT = "wide"
-DATA_URL = st.secrets["DATA_URL"]
+DATA_URL = st.secrets.get("DATA_URL", "")
 # Credenciais temporárias para testar o fluxo de acesso na tela inicial.
 TEST_LOGIN_USUARIO = "teste"
 TEST_LOGIN_SENHA = "teste123"

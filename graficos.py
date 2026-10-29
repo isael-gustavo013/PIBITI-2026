@@ -42,6 +42,105 @@ def grafico_totais(dados, cor):
     return configurar_fonte(chart)
 
 
+def grafico_visao_geral(dados, cor, cores, separar_por, sexos, cores_pele, tipo):
+    """Monta um único gráfico anual com filtros e divisão opcional por grupo."""
+    base = dados["por_grupo"]
+    filtrado = base.loc[
+        base["Sexo"].isin(sexos) & base["Cor_Pele"].isin(cores_pele)
+    ]
+    anos = dados["anos"]
+    campo = {"Sexo": "Sexo", "Cor/raça": "Cor_Pele"}.get(separar_por)
+
+    if campo:
+        grupos = sexos if campo == "Sexo" else cores_pele
+        grupos = [grupo for grupo in grupos if grupo in filtrado[campo].unique()]
+        indice_completo = pd.MultiIndex.from_product(
+            [anos, grupos], names=["Ano", campo]
+        )
+        resumo = (
+            filtrado.groupby(["Ano", campo])["Numero_Alunos"].sum()
+            .reindex(indice_completo, fill_value=0)
+            .rename("Numero_Alunos").reset_index()
+        )
+    else:
+        resumo = (
+            filtrado.groupby("Ano")["Numero_Alunos"].sum()
+            .reindex(anos, fill_value=0)
+            .rename("Numero_Alunos").rename_axis("Ano").reset_index()
+        )
+        grupos = []
+
+    if campo == "Sexo":
+        escala_cores = [cores.get(grupo, "#718096") for grupo in grupos]
+    elif campo == "Cor_Pele":
+        cores_fixadas = {
+            "Amarela": "#9A6700",
+            "Branca": "#4F6D7A",
+            "Parda": "#B87333",
+            "Preta": "#242424",
+            "Não Informado": "#64748B",
+        }
+        paleta = ["#1976A5", "#185F28", "#E87516", "#8E44AD", "#C0392B", "#63776b"]
+        escala_cores = [
+            cores_fixadas.get(grupo, paleta[i % len(paleta)])
+            for i, grupo in enumerate(grupos)
+        ]
+    else:
+        escala_cores = []
+
+    eixo_x = alt.X(
+        "Ano:O", title="Ano", sort=anos,
+        axis=alt.Axis(values=anos, labelAngle=-45),
+    )
+    tooltip = [
+        alt.Tooltip("Ano:O", title="Ano"),
+        *([alt.Tooltip(f"{campo}:N", title=separar_por)] if campo else []),
+        alt.Tooltip("Numero_Alunos:Q", title="Estudantes", format=",.0f"),
+    ]
+    chart = alt.Chart(resumo)
+
+    if tipo == "Linha":
+        encodings = {
+            "x": eixo_x,
+            "y": alt.Y(
+                "Numero_Alunos:Q", title="Número de estudantes ativos",
+                scale=alt.Scale(domainMin=0),
+            ),
+            "tooltip": tooltip,
+        }
+        if campo:
+            encodings["color"] = alt.Color(
+                f"{campo}:N", title=separar_por, sort=grupos,
+                scale=alt.Scale(domain=grupos, range=escala_cores),
+            )
+            chart = chart.mark_line(point=True, strokeWidth=3).encode(**encodings)
+        else:
+            chart = chart.mark_line(point=True, strokeWidth=3, color=cor).encode(**encodings)
+    else:
+        empilhado = tipo == "Colunas empilhadas"
+        encodings = {
+            "x": eixo_x,
+            "y": alt.Y(
+                "Numero_Alunos:Q", title="Número de estudantes ativos",
+                scale=alt.Scale(domainMin=0), stack="zero" if empilhado else None,
+            ),
+            "tooltip": tooltip,
+        }
+        if campo:
+            encodings["color"] = alt.Color(
+                f"{campo}:N", title=separar_por, sort=grupos,
+                scale=alt.Scale(domain=grupos, range=escala_cores),
+            )
+            if not empilhado:
+                encodings["xOffset"] = alt.XOffset(f"{campo}:N", sort=grupos)
+        if campo:
+            chart = chart.mark_bar().encode(**encodings)
+        else:
+            chart = chart.mark_bar(color=cor).encode(**encodings)
+
+    return configurar_fonte(chart.properties(height=420))
+
+
 # Gráficos anuais separados por sexo, em linha ou barras.
 def grafico_sexo(dados, cores, tipo="linha"):
     resumo = dados_por_sexo(dados)

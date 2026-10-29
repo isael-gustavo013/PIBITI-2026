@@ -1,0 +1,10 @@
+altair==6.3.0
+pandas==3.0.6
+requests==2.34.2
+streamlit==1.64.0
+urllib3==2.8.0
+pygwalker==0.5.0.1
+streamlit-antd-components==0.3.2
+streamlit-aggrid==1.2.1.post2
+streamlit-echarts==0.7.0
+streamlit-extras==1.6.0

@@ -8,7 +8,7 @@ import ppconfig as config
 
 ASSETS = Path(__file__).resolve().parents[1] / "assets"
 LOGO = base64.b64encode((ASSETS / "ifce_logo.png").read_bytes()).decode("ascii")
-FOTO = base64.b64encode((ASSETS / "estudante_destaque.jpg").read_bytes()).decode("ascii")
+FOTO = base64.b64encode((ASSETS / "estudante_destaque.webp").read_bytes()).decode("ascii")
 
 DESTINOS = [
     (":material/chat_bubble:", "Apresentação"),
@@ -271,49 +271,147 @@ section.main {
 }
 
 @media (max-width: 700px) {
-    .home-brand { top: 1rem; left: 1rem; }
-    .home-brand-logo { height: 82px; }
+    /* O Streamlit transforma cada widget em um bloco posicionado próprio.
+       Remova esse contexto para o hero absoluto continuar ancorado na tela. */
+    [data-testid="stElementContainer"]:has(.home-hero) {
+        position: static !important;
+    }
+    html, body {
+        height: auto !important;
+        min-height: 100dvh;
+        overflow-x: hidden !important;
+        overflow-y: auto !important;
+    }
+    [data-testid="stApp"],
+    [data-testid="stMain"] {
+        position: relative !important;
+        inset: auto !important;
+        width: 100%;
+        height: auto !important;
+        min-height: 100dvh;
+        overflow: visible !important;
+    }
+    #root,
+    [data-testid="stScreencast"],
+    [data-testid="stAppViewContainer"] {
+        position: relative !important;
+        inset: auto !important;
+        width: 100%;
+        height: auto !important;
+        min-height: 100dvh;
+        overflow: visible !important;
+    }
+    section.main { height: auto !important; min-height: 100dvh; overflow: visible !important; }
+    [data-testid="stMainBlockContainer"],
+    .block-container {
+        min-height: 100dvh;
+        height: auto !important;
+        padding: calc(50dvh - 3rem) 1rem 2rem !important;
+        box-sizing: border-box;
+    }
+    .home-hero {
+        position: absolute;
+        inset: 0 0 auto;
+        height: 50dvh;
+    }
+    .home-brand { top: .8rem; left: 1rem; }
+    .home-brand-logo { height: 68px; }
     .home-photo, .home-hero::before {
-        left: 56%;
-        width: 44%;
+        left: 52%;
+        width: 48%;
         clip-path: none;
     }
-    .home-hero-copy { top: 29%; left: 1rem; max-width: 55%; }
-    .home-hero-copy h1 { font-size: 1.55rem; }
-    .home-hero-copy p { font-size: .9rem; }
-    .home-faixa { top: 58%; width: 56%; height: 36%; clip-path: none; }
-    .faixa-conteudo { padding: 0 .6rem; }
-    .faixa-texto { flex-direction: column; gap: .5rem; text-align: center; }
-    .faixa-mark { width: 2.4rem; height: 2.4rem; font-size: 1.1rem; }
-    .faixa-titulo strong { font-size: .95rem; }
+    .home-hero-copy {
+        top: 36%; left: 1rem; width: calc(52% - 1rem); max-width: none;
+    }
+    .home-eyebrow { font-size: .62rem; letter-spacing: .08em; }
+    .home-hero-copy h1 { font-size: clamp(1.3rem, 5vw, 1.65rem); }
+    .home-hero-copy p { font-size: .82rem; line-height: 1.35; }
+    .home-faixa { display: none; }
     .st-key-abrir-acesso,
     .st-key-login-painel,
     .st-key-opcoes {
-        top: 58%;
-        width: 56%;
-        height: 36%;
+        position: relative;
+        inset: auto;
+        width: auto;
+        height: auto;
+        margin: 0 0 1rem;
+        clip-path: none;
     }
+    .st-key-abrir-acesso > div,
+    .st-key-abrir-acesso [data-testid="stButton"] { height: auto; }
+    .st-key-abrir-acesso button {
+        position: relative;
+        min-height: 3rem !important;
+        height: 3rem !important;
+        opacity: 1 !important;
+        background: #185F28 !important;
+        color: #FFFFFF !important;
+    }
+    .st-key-abrir-acesso button * { color: #FFFFFF !important; }
     .st-key-login-painel {
-        padding: .5rem .6rem;
-        clip-path: none;
+        padding: 1rem;
+        border-radius: 12px;
+        overflow: visible;
     }
-    .st-key-login-painel h3 { font-size: .9rem; }
-    .st-key-login-painel [data-testid="stTextInput"] label { display: none; }
-    .st-key-login-painel input { min-height: 1.8rem; }
+    .st-key-login-painel h3 { font-size: 1.05rem; }
+    .st-key-login-painel [data-testid="stHorizontalBlock"] {
+        flex-direction: column;
+        gap: .35rem;
+    }
+    .st-key-login-painel [data-testid="column"] {
+        width: 100% !important;
+        min-width: 100% !important;
+        flex: 1 1 100% !important;
+    }
     .st-key-opcoes {
-        grid-template-columns: repeat(2, 1fr) !important;
-        gap: .4rem !important;
-        padding: .8rem .6rem !important;
-        clip-path: none;
+        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+        gap: .5rem !important;
+        padding: 1rem !important;
+        border-radius: 12px;
     }
-    .st-key-opcoes button * { font-size: .72rem; }
-    .st-key-abrir-acesso { clip-path: none; }
-    .st-key-fechar-menu { top: calc(58% + .3rem); right: 45%; }
+    .st-key-opcoes button {
+        height: auto !important;
+        min-height: 3.25rem !important;
+        white-space: normal !important;
+    }
+    .st-key-opcoes button * { font-size: .82rem; }
+    .st-key-fechar-menu {
+        position: relative;
+        inset: auto;
+        display: flex;
+        justify-content: flex-end;
+        margin: -.65rem 0 1rem;
+    }
+}
+@media (max-width: 380px) {
+    .home-brand-logo { height: 58px; }
+    .home-hero-copy { top: 35%; width: calc(52% - 1rem); }
+    .home-hero-copy h1 { font-size: 1.25rem; }
+    .home-hero-copy p { font-size: .76rem; }
+    .st-key-opcoes { grid-template-columns: 1fr !important; }
+}
+@media (min-width: 701px) and (max-height: 600px) {
+    .home-brand-logo { height: 78px; }
+    .home-hero-copy { top: 24%; }
+    .home-hero-copy h1 { font-size: clamp(1.7rem, min(3.3vw, 5.5dvh), 2.6rem); }
+    .home-hero-copy p { font-size: 1rem; }
+    .home-faixa,
+    .st-key-abrir-acesso { top: 62%; }
+    .st-key-login-painel,
+    .st-key-opcoes {
+        top: 48%;
+        height: 48%;
+        max-height: 48dvh;
+    }
+    .st-key-login-painel { overflow-y: auto; padding-top: .45rem; padding-bottom: .45rem; }
+    .st-key-opcoes { padding-top: .65rem !important; padding-bottom: .65rem !important; }
+    .st-key-fechar-menu { top: calc(48% + .45rem); }
 }
 </style>
 
 <section class="home-hero __ESTADO__">
-    <img class="home-photo" src="data:image/jpeg;base64,__FOTO__"
+    <img class="home-photo" src="data:image/webp;base64,__FOTO__"
          alt="Estudante universitária estudando em uma biblioteca">
     <div class="home-brand">
         <img class="home-brand-logo" src="data:image/png;base64,__LOGO__"

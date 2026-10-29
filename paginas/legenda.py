@@ -20,7 +20,7 @@ def renderizar():
         ),
         (
             "Formado",
-            "Registro que indica que o curso foi concluído. No arquivo, corresponde aos status iniciados por “Concluiu”.",
+            "Registro que indica conclusão do curso, pelo status “Concluiu” ou por uma data de conclusão preenchida.",
         ),
         (
             "Abandono",
@@ -36,7 +36,11 @@ def renderizar():
         ),
         (
             "Egresso sem êxito",
-            "Matrícula encerrada por abandono, desistência ou cancelamento, sem conclusão do curso.",
+            "Matrícula encerrada por abandono, desistência ou cancelamento, sem conclusão do curso. Cancelamentos sem indicação do tipo também entram nesta contagem.",
+        ),
+        (
+            "Outros",
+            "Status que não corresponde às categorias reconhecidas pelo painel; não é contado como matrícula ativa.",
         ),
     ]
     itens_html = "".join(

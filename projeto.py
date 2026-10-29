@@ -200,8 +200,43 @@ def pagina_inicio():
 
 
 def pagina_apresentacao():
-    # Seção reservada para a apresentação.
-    pass
+    st.title("Apresentação")
+    st.markdown(
+        """
+        <div class="research-intro">
+            <h2>Observatório de estudantes do PPGCC</h2>
+            <p>Este painel integra uma pesquisa PIBITI sobre a trajetória de estudantes
+            da pós-graduação e a evasão no Programa de Pós-Graduação em Ciência da
+            Computação (PPGCC), com análise por sexo.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    objetivo, dados, leitura = st.columns(3, gap="medium")
+    with objetivo:
+        st.subheader("Objetivo")
+        st.write(
+            "Acompanhar indicadores de matrícula, permanência, conclusão e saída "
+            "para apoiar a leitura da trajetória acadêmica dos estudantes."
+        )
+    with dados:
+        st.subheader("Dados e recortes")
+        st.write(
+            "Os gráficos anuais contam estudantes únicos por ano e apresentam "
+            "recortes por sexo e cor/raça quando essa informação está disponível. "
+            "A página de situação conta registros de matrícula."
+        )
+    with leitura:
+        st.subheader("Como interpretar")
+        st.write(
+            "As contagens anuais representam presença na trajetória registrada, "
+            "não uma taxa de evasão. Consulte a Legenda para as definições de cada "
+            "situação; dados ausentes ou não reconhecidos aparecem como Outros."
+        )
+    st.info(
+        "Os dados são apresentados de forma agregada. As categorias refletem os "
+        "status e as datas existentes na planilha de origem."
+    )
 
 
 def pagina_legenda():
@@ -252,7 +287,7 @@ def main():
         page_title=config.SITE_CONFIG["title"],
         page_icon=config.SITE_CONFIG["icon"],
         layout="wide",
-        initial_sidebar_state="expanded",
+        initial_sidebar_state="auto",
     )
     PAGINAS = criar_paginas()
     renderizar_estilos()
@@ -268,8 +303,10 @@ def main():
         st.markdown(
             """
             <style>
+            [data-testid="stHeader"],
             section[data-testid="stSidebar"],
-            [data-testid="stSidebarCollapsedControl"] { display: none !important; }
+            [data-testid="stSidebarCollapsedControl"],
+            [data-testid="stExpandSidebarButton"] { display: none !important; }
             </style>
             """,
             unsafe_allow_html=True,

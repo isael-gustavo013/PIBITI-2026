@@ -2,8 +2,14 @@
 
 import re
 import unicodedata
+from datetime import datetime
+from io import BytesIO
 
 import pandas as pd
+import requests
+import streamlit as st
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 import ppconfig as config
 
@@ -25,9 +31,53 @@ def converter_datas(coluna):
     return pd.to_datetime(texto, format="%d/%m/%Y", errors="coerce")
 
 
-def eh_saida(status):
+def _tem_data_conclusao_valida(valor):
+    if valor is None or pd.isna(valor):
+        return False
+    correspondencia = re.search(r"(\d{2}/\d{2}/\d{4})", str(valor))
+    if not correspondencia:
+        return False
+    try:
+        datetime.strptime(correspondencia.group(1), "%d/%m/%Y")
+    except ValueError:
+        return False
+    return True
+
+
+def classificar_situacao(status, data_conclusao=None):
+    """Converte variações do arquivo em uma situação única do painel."""
+    if _tem_data_conclusao_valida(data_conclusao):
+        return "Formado"
     status = normalizar(status)
-    return any(marcador in status for marcador in ("aband", "desist", "cancel"))
+    if "concluiu" in status:
+        return "Formado"
+    if "concludente" in status:
+        return "Concludente"
+    if "cancel" in status:
+        if "compuls" in status:
+            return "Cancelamento compulsório"
+        if "volunt" in status or status == "cancelou":
+            return "Cancelamento voluntário"
+        return "Cancelamento não especificado"
+    if any(marcador in status for marcador in ("aband", "desist")):
+        return "Abandono"
+    if "tranc" in status:
+        return "Trancado"
+    if status.startswith((
+        "aprovad", "matriculad", "matricula", "em aberto", "pediu vinculo institucional",
+        "cursando", "em curso", "regular", "ativo",
+    )):
+        return "Matriculado"
+    return "Outros"
+
+
+def eh_saida(status, data_conclusao=None):
+    return classificar_situacao(status, data_conclusao) in {
+        "Abandono",
+        "Cancelamento compulsório",
+        "Cancelamento voluntário",
+        "Cancelamento não especificado",
+    }
 
 
 def rotulo_sexo(valor):
@@ -95,20 +145,27 @@ def resumo_alunos(df):
         sexo = rotulo_sexo(linha.get(config.SEX_COLUMN))
         if sexo in contagens["sexo_total"]:
             contagens["sexo_total"][sexo] += 1
-        status = normalizar(linha.get(config.PERIOD_STATUS_COLUMN, ""))
-        conclusao = converter_datas(pd.Series([linha.get(config.COMPLETION_DATE_COLUMN)]))[0]
-        if pd.notna(conclusao) or status.startswith("concluiu"):
+        situacao = classificar_situacao(
+            linha.get(config.PERIOD_STATUS_COLUMN, ""),
+            linha.get(config.COMPLETION_DATE_COLUMN),
+        )
+        if situacao == "Formado":
             if sexo in contagens["com_exito"]:
                 contagens["com_exito"][sexo] += 1
-        elif status in {"abandonou", "cancelou compulsorio"}:
+        elif situacao in {
+            "Abandono", "Cancelamento compulsório", "Cancelamento não especificado"
+        }:
             contagens["sem_exito"] += 1
             if sexo in contagens["sem_exito_por_sexo"]:
                 contagens["sem_exito_por_sexo"][sexo] += 1
-        elif status == "cancelou":
+        elif situacao == "Cancelamento voluntário":
+            contagens["sem_exito"] += 1
+            if sexo in contagens["sem_exito_por_sexo"]:
+                contagens["sem_exito_por_sexo"][sexo] += 1
             contagens["cancelamento_voluntario"] += 1
             if sexo in contagens["cancelamento_voluntario_por_sexo"]:
                 contagens["cancelamento_voluntario_por_sexo"][sexo] += 1
-        elif sexo in contagens["ativos"]:
+        elif situacao == "Matriculado" and sexo in contagens["ativos"]:
             contagens["ativos"][sexo] += 1
     return contagens
 
@@ -118,22 +175,19 @@ def resumo_situacoes_matricula(df):
     """Conta cada registro de matrícula por situação e sexo."""
     contagens = {}
     for _, linha in df.iterrows():
-        status = normalizar(linha.get(config.PERIOD_STATUS_COLUMN, ""))
+        situacao_status = classificar_situacao(
+            linha.get(config.PERIOD_STATUS_COLUMN, ""),
+            linha.get(config.COMPLETION_DATE_COLUMN),
+        )
         sexo = rotulo_sexo(linha.get(config.SEX_COLUMN))
-        if "cancel" in status:
+        if situacao_status.startswith("Cancelamento"):
             situacao = "Cancelado"
-        elif any(marcador in status for marcador in ("aband", "desist")):
+        elif situacao_status == "Abandono":
             situacao = "Abandono"
-        elif "tranc" in status:
+        elif situacao_status == "Trancado":
             situacao = "Trancado"
-        elif "concluiu" in status:
-            situacao = "Formado"
-        elif "concludente" in status:
-            situacao = "Concludente"
-        elif status in {"aprovado", "matriculado", "em aberto", "pediu vinculo institucional"}:
-            situacao = "Matriculado"
         else:
-            situacao = "Outros"
+            situacao = situacao_status
         chave = (situacao, sexo)
         contagens[chave] = contagens.get(chave, 0) + 1
 
@@ -146,13 +200,48 @@ def resumo_situacoes_matricula(df):
             "Ordem": ordem.index(situacao),
         }
         for (situacao, sexo), quantidade in contagens.items()
-    ])
+    ], columns=["Situação", "Sexo", "Matrículas", "Ordem"])
+
+
+def _ler_planilha_remota(data_url, usecols=None):
+    """Baixa a planilha com timeout, tentativas limitadas e erros claros."""
+    politica_retentativa = Retry(
+        total=2,
+        connect=2,
+        read=2,
+        status=2,
+        backoff_factor=0.4,
+        status_forcelist=(429, 500, 502, 503, 504),
+        allowed_methods=frozenset({"GET"}),
+        respect_retry_after_header=False,
+    )
+    adaptador = HTTPAdapter(max_retries=politica_retentativa)
+    try:
+        with requests.Session() as sessao:
+            sessao.mount("https://", adaptador)
+            sessao.mount("http://", adaptador)
+            resposta = sessao.get(data_url, timeout=(5, 30))
+            resposta.raise_for_status()
+    except requests.RequestException as erro:
+        raise RuntimeError(
+            "Não foi possível acessar a planilha remota. Verifique a conexão, "
+            "a URL configurada e a disponibilidade da fonte."
+        ) from erro
+    return pd.read_csv(
+        BytesIO(resposta.content),
+        sep=";",
+        encoding="latin1",
+        usecols=usecols,
+    )
 
 
 # Prepara os conjuntos de dados usados pelas páginas e pelos gráficos.
-def carregar_dados():
+@st.cache_data(ttl=300, show_spinner=False)
+def _carregar_dados(data_url):
     """Lê a planilha e retorna totais anuais e séries separadas por sexo."""
-    df = pd.read_csv(config.DATA_URL, sep=";", encoding="latin1")
+    if not data_url:
+        raise ValueError("DATA_URL não foi configurada nos secrets do Streamlit.")
+    df = _ler_planilha_remota(data_url)
     coluna_cor_pele = localizar_coluna_cor_pele(df.columns)
     resumo = resumo_alunos(df)
     colunas_necessarias = [
@@ -201,7 +290,10 @@ def carregar_dados():
             continue
         ano_inicio = int(ano_inicio)
 
-        if eh_saida(linha[config.PERIOD_STATUS_COLUMN]):
+        if eh_saida(
+            linha[config.PERIOD_STATUS_COLUMN],
+            linha.get(config.COMPLETION_DATE_COLUMN),
+        ):
             data_saida = datas_ultima_aula.loc[indice]
             if pd.isna(data_saida):
                 # Há registros sem última aula informada, mas com data do evento.
@@ -267,6 +359,12 @@ def carregar_dados():
         if not alunos_ano.empty
         else pd.DataFrame(columns=["Ano", "Cor_Pele", "Numero_Alunos"])
     )
+    por_grupo = (
+        alunos_ano.groupby(["Ano", "Sexo", "Cor_Pele"])
+        .size().rename("Numero_Alunos").reset_index()
+        if not alunos_ano.empty
+        else pd.DataFrame(columns=["Ano", "Sexo", "Cor_Pele", "Numero_Alunos"])
+    )
     cores_pele = sorted(contagem_cor_pele["Cor_Pele"].unique().tolist())
     serie_cor_pele = (
         contagem_cor_pele.pivot(index="Ano", columns="Cor_Pele", values="Numero_Alunos")
@@ -279,8 +377,14 @@ def carregar_dados():
         "sexos": sexos,
         "por_sexo": por_sexo,
         "por_cor_pele": serie_cor_pele.reset_index(),
+        "por_grupo": por_grupo,
         "cores_pele": cores_pele,
         "totais": totais,
         "resumo_alunos": resumo,
         "situacoes_matricula": resumo_situacoes_matricula(df),
     }
+
+
+def carregar_dados():
+    """Retorna os dados preparados, atualizados no máximo a cada cinco minutos."""
+    return _carregar_dados(config.DATA_URL)
