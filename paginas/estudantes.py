@@ -1,13 +1,17 @@
+"""Componentes de gráficos e indicadores sobre a trajetória estudantil."""
+
 import streamlit as st
 
 from graficos import grafico_cor_pele, grafico_resumo_alunos, grafico_sexo
 
 
 def renderizar(dados, cores, tipo):
+    """Exibe o gráfico anual de estudantes ativos agrupado por sexo."""
     _renderizar_grafico_sexo(dados, cores, tipo)
 
 
 def renderizar_grafico_cor_pele(dados):
+    """Exibe as séries anuais quando há categorias de cor/raça disponíveis."""
     st.markdown("### Estudantes ativos por ano — filtrado por cor de pele")
     if not dados["cores_pele"]:
         st.info("A planilha não contém valores de cor de pele para exibir.")
@@ -23,6 +27,7 @@ def renderizar_grafico_cor_pele(dados):
 
 
 def renderizar_resumo_alunos(dados, cores):
+    """Mostra o total de pessoas e os indicadores agregados por grupo."""
     st.markdown("### Indicadores gerais de alunos")
     total_alunos = dados["resumo_alunos"]["total"]
     st.metric("Total de alunos", f"{total_alunos:,}".replace(",", "."))
@@ -33,6 +38,7 @@ def renderizar_resumo_alunos(dados, cores):
 
 
 def _renderizar_grafico_sexo(dados, cores, tipo):
+    """Apresenta e explica a série anual por sexo no formato escolhido."""
     titulo = "linha" if tipo == "linha" else "barras"
     st.markdown(f"### Estudantes ativos por ano — gráfico de {titulo}")
     st.caption(

@@ -4,7 +4,7 @@ import streamlit as st
 
 
 def renderizar():
-    # Definições dos termos exibidos nas tabelas e nos gráficos.
+    """Apresenta as definições das categorias usadas nos resultados."""
     explicacoes = [
         (
             "Matriculado",

@@ -4,7 +4,7 @@ import altair as alt
 import pandas as pd
 
 
-# Configuração visual compartilhada pelos gráficos.
+# Mantém fontes, rótulos e legendas consistentes entre os gráficos Altair.
 def configurar_fonte(chart):
     fonte = "Segoe UI"
     return (
@@ -22,12 +22,13 @@ def configurar_fonte(chart):
 
 
 def dados_por_sexo(dados):
+    """Transforma a tabela anual larga em linhas adequadas ao Altair."""
     return dados["por_sexo"].melt(
         id_vars="Ano", var_name="Sexo", value_name="Numero_Alunos"
     )
 
 
-# Gráfico da evolução do total de estudantes por ano.
+# Série única usada para mostrar a evolução anual do total de estudantes ativos.
 def grafico_totais(dados, cor):
     chart = (
         alt.Chart(dados["totais"])
@@ -42,9 +43,12 @@ def grafico_totais(dados, cor):
     return configurar_fonte(chart)
 
 
-def grafico_visao_geral(dados, cor, cores, separar_por, sexos, cores_pele, tipo):
-    """Monta um único gráfico anual com filtros e divisão opcional por grupo."""
-    base = dados["por_grupo"]
+def grafico_visao_geral(
+    dados, cor, cores, separar_por, sexos, cores_pele, tipo, indicador
+):
+    """Aplica filtros e monta a visão anual como total, grupos ou categorias."""
+    base = dados["series_anuais"]
+    base = base.loc[base["Indicador"] == indicador]
     filtrado = base.loc[
         base["Sexo"].isin(sexos) & base["Cor_Pele"].isin(cores_pele)
     ]
@@ -95,15 +99,21 @@ def grafico_visao_geral(dados, cor, cores, separar_por, sexos, cores_pele, tipo)
     tooltip = [
         alt.Tooltip("Ano:O", title="Ano"),
         *([alt.Tooltip(f"{campo}:N", title=separar_por)] if campo else []),
-        alt.Tooltip("Numero_Alunos:Q", title="Estudantes", format=",.0f"),
+        alt.Tooltip("Numero_Alunos:Q", title=indicador, format=",.0f"),
     ]
     chart = alt.Chart(resumo)
+    titulo_eixo = {
+        "Estudantes ativos": "Estudantes ativos",
+        "Ingressantes": "Ingressantes",
+        "Formados": "Estudantes formados",
+        "Saídas registradas": "Saídas registradas",
+    }.get(indicador, indicador)
 
     if tipo == "Linha":
         encodings = {
             "x": eixo_x,
             "y": alt.Y(
-                "Numero_Alunos:Q", title="Número de estudantes ativos",
+                "Numero_Alunos:Q", title=titulo_eixo,
                 scale=alt.Scale(domainMin=0),
             ),
             "tooltip": tooltip,
@@ -121,7 +131,7 @@ def grafico_visao_geral(dados, cor, cores, separar_por, sexos, cores_pele, tipo)
         encodings = {
             "x": eixo_x,
             "y": alt.Y(
-                "Numero_Alunos:Q", title="Número de estudantes ativos",
+                "Numero_Alunos:Q", title=titulo_eixo,
                 scale=alt.Scale(domainMin=0), stack="zero" if empilhado else None,
             ),
             "tooltip": tooltip,
@@ -141,8 +151,9 @@ def grafico_visao_geral(dados, cor, cores, separar_por, sexos, cores_pele, tipo)
     return configurar_fonte(chart.properties(height=420))
 
 
-# Gráficos anuais separados por sexo, em linha ou barras.
+# Compara a série anual de mulheres e homens em linhas ou colunas agrupadas.
 def grafico_sexo(dados, cores, tipo="linha"):
+    """Cria o gráfico anual por sexo com cores e marcas conforme o tipo pedido."""
     resumo = dados_por_sexo(dados)
     sexos = dados["sexos"]
     cores_selecionadas = [cores.get(sexo, "#718096") for sexo in sexos]
@@ -184,7 +195,7 @@ def grafico_sexo(dados, cores, tipo="linha"):
 
 
 def grafico_cor_pele(dados, tipo="barras"):
-    """Compara a quantidade anual de estudantes por cor/raça informada."""
+    """Compara as contagens anuais por categoria informada de cor/raça."""
     grupos = dados["cores_pele"] or ["Não informado"]
     resumo = dados["por_cor_pele"].melt(
         id_vars="Ano", var_name="Cor_Pele", value_name="Numero_Alunos"
@@ -225,7 +236,7 @@ def grafico_cor_pele(dados, tipo="barras"):
     return configurar_fonte(chart.properties(height=480))
 
 
-# Gráfico de indicadores resumidos por grupo.
+# Compara indicadores agregados de atividade, conclusão e saída por grupo.
 def grafico_resumo_alunos(dados, cores):
     resumo = dados["resumo_alunos"]
     indicadores = pd.DataFrame(

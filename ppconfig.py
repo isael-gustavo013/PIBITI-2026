@@ -1,13 +1,13 @@
+"""Configurações do painel e nomes das colunas da fonte de dados."""
+
 import streamlit as st
 
-# Identidade e fonte dos dados do painel.
+# Identidade da aba do navegador e endereço da fonte configurado nos secrets.
 APP_TITLE = "Pesquisa de Dados"
 APP_ICON = "📊"
 APP_LAYOUT = "wide"
 DATA_URL = st.secrets.get("DATA_URL", "")
-# Credenciais temporárias para testar o fluxo de acesso na tela inicial.
-TEST_LOGIN_USUARIO = "teste"
-TEST_LOGIN_SENHA = "teste123"
+# Nomes exatos das colunas consumidas pelo tratamento de dados.
 START_YEAR_COLUMN = "ano_letivo_ini"
 CURRENT_YEAR_COLUMN = "Ano_Let_Atual"
 PERIOD_STATUS_COLUMN = "DESC_SIT_MATRICULA_PERIODO"
@@ -19,7 +19,7 @@ COMPLETION_DATE_COLUMN = "__Dt_Conclusao_Curso"
 LAST_PERIOD_COLUMN = "Ultimo_Periodo_Letivo_Presente"
 LAST_CLASS_DATE_COLUMN = "Ultima_Aula_Presente"
 
-# Opções aplicadas à página do Streamlit e aos componentes visuais.
+# Parâmetros gerais do Streamlit e cores compartilhadas pelas páginas.
 SITE_CONFIG = {
     "title": APP_TITLE,
     "icon": APP_ICON,

@@ -14,24 +14,28 @@ from urllib3.util.retry import Retry
 import ppconfig as config
 
 
-# Normalização de status, datas e campos usados na leitura da planilha.
+# Conversões comuns que padronizam valores da planilha antes das análises.
 def normalizar(texto):
+    """Remove diferenças de acento, caixa e espaçamento para comparar textos."""
     texto = unicodedata.normalize("NFKD", str(texto))
     texto = "".join(c for c in texto if not unicodedata.combining(c))
     return re.sub(r"\s+", " ", texto).strip().lower()
 
 
 def extrair_ano(valor):
+    """Extrai um ano entre 1900 e 2099 de um valor livre."""
     resultado = re.search(r"\b(?:19|20)\d{2}\b", str(valor))
     return int(resultado.group()) if resultado else None
 
 
 def converter_datas(coluna):
+    """Converte datas no formato dia/mês/ano e transforma inválidas em nulos."""
     texto = coluna.astype("string").str.extract(r"(\d{2}/\d{2}/\d{4})", expand=False)
     return pd.to_datetime(texto, format="%d/%m/%Y", errors="coerce")
 
 
 def _tem_data_conclusao_valida(valor):
+    """Indica se o valor contém uma data de conclusão real e reconhecível."""
     if valor is None or pd.isna(valor):
         return False
     correspondencia = re.search(r"(\d{2}/\d{2}/\d{4})", str(valor))
@@ -72,6 +76,7 @@ def classificar_situacao(status, data_conclusao=None):
 
 
 def eh_saida(status, data_conclusao=None):
+    """Identifica abandono e cancelamentos que encerram o vínculo."""
     return classificar_situacao(status, data_conclusao) in {
         "Abandono",
         "Cancelamento compulsório",
@@ -81,6 +86,7 @@ def eh_saida(status, data_conclusao=None):
 
 
 def rotulo_sexo(valor):
+    """Padroniza códigos de sexo e identifica valores ausentes."""
     if pd.isna(valor):
         return "Não informado"
     valor = str(valor).strip().upper()
@@ -97,6 +103,7 @@ def localizar_coluna_cor_pele(colunas):
 
 
 def rotulo_cor_pele(valor):
+    """Agrupa respostas ausentes ou não declaradas em uma categoria comum."""
     if pd.isna(valor) or not str(valor).strip():
         return "Não Informado"
     valor = str(valor).strip()
@@ -108,7 +115,53 @@ def rotulo_cor_pele(valor):
     return valor
 
 
-# Resumos por aluno único para tabelas e indicadores gerais.
+def _registros_pessoa_ano(df, pares, coluna_cor_pele):
+    """Monta eventos anuais únicos com os recortes demográficos da fonte."""
+    registros = []
+    for indice, ano in pares:
+        linha = df.loc[indice]
+        identificador = linha.get(config.STUDENT_ID_COLUMN)
+        identificador = (
+            str(identificador).strip()
+            if pd.notna(identificador) and str(identificador).strip()
+            else f"registro-{indice}"
+        )
+        cor_pele = (
+            rotulo_cor_pele(linha[coluna_cor_pele])
+            if coluna_cor_pele
+            else "Não informado"
+        )
+        registros.append(
+            {
+                "Cod_Aluno": identificador,
+                "Ano": int(ano),
+                "Sexo": rotulo_sexo(linha.get(config.SEX_COLUMN)),
+                "Cor_Pele": cor_pele,
+            }
+        )
+    return pd.DataFrame(
+        registros, columns=["Cod_Aluno", "Ano", "Sexo", "Cor_Pele"]
+    ).drop_duplicates(subset=["Cod_Aluno", "Ano"])
+
+
+def _resumir_eventos_anuais(eventos, indicador):
+    """Agrupa pessoas únicas por ano e pelos atributos de segmentação."""
+    if eventos.empty:
+        resumo = pd.DataFrame(
+            columns=["Ano", "Sexo", "Cor_Pele", "Numero_Alunos"]
+        )
+    else:
+        resumo = (
+            eventos.groupby(["Ano", "Sexo", "Cor_Pele"])
+            .size()
+            .rename("Numero_Alunos")
+            .reset_index()
+        )
+    resumo["Indicador"] = indicador
+    return resumo
+
+
+# Indicadores por pessoa: registros repetidos são reduzidos ao evento mais recente.
 def resumo_alunos(df):
     """Resume pessoas únicas pelo registro de matrícula com evento mais recente."""
     por_aluno = {}
@@ -170,7 +223,7 @@ def resumo_alunos(df):
     return contagens
 
 
-# Contagem por linha da planilha para a seção Situação de Matrícula.
+# Contagem por registro de matrícula, preservando cada vínculo da planilha.
 def resumo_situacoes_matricula(df):
     """Conta cada registro de matrícula por situação e sexo."""
     contagens = {}
@@ -204,7 +257,7 @@ def resumo_situacoes_matricula(df):
 
 
 def _ler_planilha_remota(data_url, usecols=None):
-    """Baixa a planilha com timeout, tentativas limitadas e erros claros."""
+    """Baixa o CSV com timeout e retentativas e converte falhas em erro legível."""
     politica_retentativa = Retry(
         total=2,
         connect=2,
@@ -235,10 +288,10 @@ def _ler_planilha_remota(data_url, usecols=None):
     )
 
 
-# Prepara os conjuntos de dados usados pelas páginas e pelos gráficos.
+# Monta uma única estrutura agregada para todas as páginas e visualizações.
 @st.cache_data(ttl=300, show_spinner=False)
 def _carregar_dados(data_url):
-    """Lê a planilha e retorna totais anuais e séries separadas por sexo."""
+    """Lê a fonte e prepara séries anuais, grupos e resumos de matrícula."""
     if not data_url:
         raise ValueError("DATA_URL não foi configurada nos secrets do Streamlit.")
     df = _ler_planilha_remota(data_url)
@@ -261,6 +314,11 @@ def _carregar_dados(data_url):
         )
 
     anos_inicio = df[config.START_YEAR_COLUMN].map(extrair_ano)
+    if config.ENROLLMENT_DATE_COLUMN in df.columns:
+        anos_inicio = anos_inicio.where(
+            anos_inicio.notna(),
+            df[config.ENROLLMENT_DATE_COLUMN].map(extrair_ano),
+        )
     anos_referencia = df[config.CURRENT_YEAR_COLUMN].map(extrair_ano)
     ano_final = anos_referencia.max()
     if pd.isna(ano_final):
@@ -279,6 +337,72 @@ def _carregar_dados(data_url):
         raise ValueError("Não encontrei anos letivos iniciais válidos na planilha.")
 
     anos_grafico = list(range(min(anos_validos), ano_final + 1))
+    anos_no_grafico = set(anos_grafico)
+
+    # Cada evento é contado uma vez por pessoa, com ano e atributos próprios.
+    anos_ingresso = anos_inicio.copy()
+    pares_ingresso = sorted(
+        [
+            (indice, int(ano))
+            for indice, ano in anos_ingresso.items()
+            if pd.notna(ano) and int(ano) in anos_no_grafico
+        ],
+        key=lambda par: (par[1], par[0]),
+    )
+    eventos_ingresso = _registros_pessoa_ano(df, pares_ingresso, coluna_cor_pele)
+    if not eventos_ingresso.empty:
+        eventos_ingresso = eventos_ingresso.sort_values("Ano").drop_duplicates(
+            subset=["Cod_Aluno"], keep="first"
+        )
+
+    pares_formatura = sorted(
+        [
+            (indice, data.year)
+            for indice, data in datas_conclusao.items()
+            if pd.notna(data) and data.year in anos_no_grafico
+        ],
+        key=lambda par: (par[1], par[0]),
+    )
+    eventos_formatura = _registros_pessoa_ano(
+        df, pares_formatura, coluna_cor_pele
+    )
+    if not eventos_formatura.empty:
+        eventos_formatura = eventos_formatura.sort_values("Ano").drop_duplicates(
+            subset=["Cod_Aluno"], keep="first"
+        )
+
+    # Considera a situação mais recente de cada pessoa antes de contar saídas.
+    ultimo_registro = {}
+    for indice, linha in df.iterrows():
+        identificador = linha.get(config.STUDENT_ID_COLUMN)
+        identificador = (
+            str(identificador).strip()
+            if pd.notna(identificador) and str(identificador).strip()
+            else f"registro-{indice}"
+        )
+        data_evento = datas_evento.loc[indice]
+        atual = ultimo_registro.get(identificador)
+        if atual is None or (
+            pd.notna(data_evento)
+            and (pd.isna(atual[0]) or data_evento >= atual[0])
+        ) or (pd.isna(data_evento) and pd.isna(atual[0])):
+            ultimo_registro[identificador] = (data_evento, indice)
+
+    pares_saida = []
+    for _, indice in ultimo_registro.values():
+        linha = df.loc[indice]
+        if not eh_saida(
+            linha[config.PERIOD_STATUS_COLUMN],
+            linha.get(config.COMPLETION_DATE_COLUMN),
+        ):
+            continue
+        data_saida = datas_ultima_aula.loc[indice]
+        if pd.isna(data_saida):
+            data_saida = datas_evento.loc[indice]
+        if pd.notna(data_saida) and data_saida.year in anos_no_grafico:
+            pares_saida.append((indice, data_saida.year))
+    eventos_saida = _registros_pessoa_ano(df, pares_saida, coluna_cor_pele)
+
     registros = []
     for indice, linha in df.iterrows():
         ano_inicio = anos_inicio.loc[indice]
@@ -296,7 +420,7 @@ def _carregar_dados(data_url):
         ):
             data_saida = datas_ultima_aula.loc[indice]
             if pd.isna(data_saida):
-                # Há registros sem última aula informada, mas com data do evento.
+                # Usa a data do evento como alternativa quando a última aula falta.
                 data_saida = datas_evento.loc[indice]
             if pd.isna(data_saida):
                 anos_ativos = []
@@ -314,7 +438,7 @@ def _carregar_dados(data_url):
         else:
             conclusao = datas_conclusao.loc[indice]
             if pd.notna(conclusao) and conclusao.year <= ano_final:
-                # O ano de conclusão não entra como ano ativo.
+                # A conclusão encerra o período contado como atividade anual.
                 ano_fim = min(max(ano_inicio, conclusao.year), ano_final)
                 anos_ativos = list(range(ano_inicio, ano_fim))
             else:
@@ -365,7 +489,19 @@ def _carregar_dados(data_url):
         if not alunos_ano.empty
         else pd.DataFrame(columns=["Ano", "Sexo", "Cor_Pele", "Numero_Alunos"])
     )
-    cores_pele = sorted(contagem_cor_pele["Cor_Pele"].unique().tolist())
+    series_anuais = pd.concat(
+        [
+            _resumir_eventos_anuais(eventos, indicador)
+            for indicador, eventos in (
+                ("Estudantes ativos", alunos_ano),
+                ("Ingressantes", eventos_ingresso),
+                ("Formados", eventos_formatura),
+                ("Saídas registradas", eventos_saida),
+            )
+        ],
+        ignore_index=True,
+    )
+    cores_pele = sorted(series_anuais["Cor_Pele"].dropna().unique().tolist())
     serie_cor_pele = (
         contagem_cor_pele.pivot(index="Ano", columns="Cor_Pele", values="Numero_Alunos")
         .reindex(index=anos_grafico, columns=cores_pele, fill_value=0).fillna(0).astype(int)
@@ -378,6 +514,7 @@ def _carregar_dados(data_url):
         "por_sexo": por_sexo,
         "por_cor_pele": serie_cor_pele.reset_index(),
         "por_grupo": por_grupo,
+        "series_anuais": series_anuais,
         "cores_pele": cores_pele,
         "totais": totais,
         "resumo_alunos": resumo,

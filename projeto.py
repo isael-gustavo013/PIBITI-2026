@@ -1,28 +1,33 @@
 """Ponto de entrada e navegação do painel Streamlit."""
 
+import base64
 import importlib
 from pathlib import Path
 
 import streamlit as st
 
-# Módulos que fornecem os dados, gráficos e páginas do painel.
+# Importa as dependências locais usadas na montagem das páginas.
 import dados as modulo_dados
 import graficos as modulo_graficos
 import ppconfig as config
-from paginas import estudantes, inicio, legenda, matriculas, visao_geral
+import autenticacao
+from paginas import estudantes, inicio, legenda, matriculas, portal_divas, visao_geral
 
-# Recarrega os módulos locais para que alterações sejam aplicadas ao reiniciar o app.
+# Atualiza os módulos locais a cada execução do script pelo Streamlit.
 config = importlib.reload(config)
+autenticacao = importlib.reload(autenticacao)
 modulo_dados = importlib.reload(modulo_dados)
 modulo_graficos = importlib.reload(modulo_graficos)
 estudantes = importlib.reload(estudantes)
 inicio = importlib.reload(inicio)
 legenda = importlib.reload(legenda)
+portal_divas = importlib.reload(portal_divas)
 visao_geral = importlib.reload(visao_geral)
 
-_logo_path = Path(__file__).resolve().parent / "assets" / "ifce_logo.png"
+_logo_mark_path = Path(__file__).resolve().parent / "assets" / "ifce_mark.png"
+_logo_mark_white_path = Path(__file__).resolve().parent / "assets" / "ifce_mark_white.png"
 
-# Cores do tema usadas nos estilos e nos gráficos.
+# Expõe as cores de configuração usadas pelo CSS e pelas visualizações.
 verde = config.THEME["primary"]
 vermelho = config.THEME["secondary"]
 azul = config.THEME["blue"]
@@ -34,40 +39,174 @@ superficie = config.THEME.get("surface", "#ffffff")
 
 
 def navegar(destino):
-    # Abre a página escolhida na navegação nativa do Streamlit.
+    """Navega para uma página pelo nome exibido no menu inicial."""
     st.switch_page(PAGINAS[destino])
 
 
-def renderizar_estilos():
-    # Estilos globais do aplicativo e dos componentes das páginas.
+def renderizar_estilos(sidebar_expandida=False, tema_divas=False):
+    """Aplica a identidade visual comum à navegação e às páginas do painel."""
+    logo_branco = base64.b64encode(_logo_mark_white_path.read_bytes()).decode("ascii")
+    cor_sidebar = "#512967" if tema_divas else verde_escuro
+    cor_borda_sidebar = "#3C1E50" if tema_divas else "#124A1F"
+    cor_sidebar_ativa = "#68427B" if tema_divas else "#247238"
+    cor_acento_sidebar = "#D41478" if tema_divas else amarelo
+    largura_sidebar = "17rem" if sidebar_expandida else "4.75rem"
+    altura_botao_sidebar = "68px" if sidebar_expandida else "42px"
+    altura_logo_sidebar = "64px" if sidebar_expandida else "54px"
+    espacamento_itens_sidebar = "1rem" if sidebar_expandida else ".35rem"
+    posicao_logo_sidebar = ".7rem" if sidebar_expandida else "center"
+    recuo_logo_sidebar = "3.2rem" if sidebar_expandida else "0"
+    largura_sidebar_mobile = (
+        "min(17rem, 86vw)" if sidebar_expandida else "4.5rem"
+    )
+    estilos_sidebar_condensada = "" if sidebar_expandida else """
+        [data-testid="stSidebar"] .sidebar-nav-label {
+            height: 0; margin: 0; overflow: hidden; opacity: 0;
+        }
+        [data-testid="stSidebar"] button {
+            justify-content: center !important; padding: 0 !important;
+        }
+        [data-testid="stSidebar"] button span[style*="display: contents"] {
+            display: inline-block !important; position: absolute !important;
+            width: 1px !important; height: 1px !important;
+            padding: 0 !important; margin: -1px !important;
+            overflow: hidden !important; clip: rect(0, 0, 0, 0) !important;
+            clip-path: inset(50%) !important; white-space: nowrap !important;
+            border: 0 !important;
+        }
+    """
+    estilo_logo_recolhida = "" if sidebar_expandida else """
+        [data-testid="stSidebar"] .st-key-sidebar-logo-home button p {
+            display: none !important;
+        }
+    """
     st.markdown(
         f"""
         <style>
         .stApp, .stApp button, .stApp input, .stApp textarea, .stApp select,
         .stApp [data-testid="stMarkdownContainer"] {{ font-family: "Segoe UI", Arial, sans-serif; }}
-        .stApp {{ background: {fundo}; color: {config.THEME['text']}; }}
+        .stApp {{
+            --app-sidebar-width: {largura_sidebar};
+            background: {fundo}; color: {config.THEME['text']};
+        }}
         [data-testid="stCaptionContainer"] {{ color: #585C5D !important; }}
         .vega-tooltip {{ color: #111827 !important; background: #fff !important;
             border: 1px solid #6b7280 !important; box-shadow: 0 2px 8px rgba(0,0,0,.2) !important; }}
         .vega-tooltip table, .vega-tooltip td, .vega-tooltip th {{ color: #111827 !important; }}
         [data-testid="stHeader"] {{ background: transparent; }}
-        [data-testid="stSidebar"] > div {{ background: {verde_escuro}; }}
-        [data-testid="stSidebar"] [data-testid="stImage"] {{
-            background: transparent; border-radius: 0; padding: 0; margin: .2rem 0 .8rem;
-            filter: drop-shadow(0 0 1px #000000);
+        [data-testid="stSidebar"] {{
+            width: {largura_sidebar} !important;
+            min-width: {largura_sidebar} !important;
+            flex: 0 0 {largura_sidebar} !important;
+            transition: width .22s ease, min-width .22s ease, flex-basis .22s ease;
+            z-index: 100;
         }}
-        [data-testid="stSidebar"] [data-testid="stButton"] > button {{
-            height: 52px; min-height: 52px; justify-content: flex-start;
-            background: transparent; color: white; border: 0; border-left: 5px solid transparent;
-            border-radius: 7px; box-shadow: none;
+        [data-testid="stSidebar"] > div {{
+            background: {cor_sidebar};
+            border-right: 1px solid {cor_borda_sidebar};
         }}
-        [data-testid="stSidebar"] [data-testid="stButton"] > button p,
-        [data-testid="stSidebar"] [data-testid="stButton"] > button span {{ color: white !important; }}
-        [data-testid="stSidebar"] [data-testid="stButton"] > button:hover {{
-            background: #247238 !important; border-left-color: {amarelo} !important;
+        [data-testid="stSidebarContent"] {{
+            padding-left: .35rem !important;
+            padding-right: .35rem !important;
+            padding-top: .45rem !important;
         }}
-        [data-testid="stSidebar"] [data-testid="stButton"] > button[kind="primary"] {{
-            background: #247238 !important; border-left: 5px solid {amarelo} !important;
+        [data-testid="stSidebar"] img {{
+            width: 2.75rem !important;
+            height: 2.75rem !important;
+            max-width: 2.75rem !important;
+            object-fit: contain;
+        }}
+        [data-testid="stSidebarCollapseButton"],
+        [data-testid="stSidebarCollapsedControl"],
+        [data-testid="stExpandSidebarButton"] {{
+            display: none !important;
+        }}
+        .sidebar-nav-label {{
+            color: #D6E6D9; font-size: .68rem; font-weight: 750;
+            letter-spacing: .13em; text-transform: uppercase;
+            margin: 1rem .8rem .55rem;
+            white-space: nowrap;
+            transition: opacity .12s ease;
+        }}
+        {estilos_sidebar_condensada}
+        [data-testid="stSidebar"] button {{
+            display: flex; height: 48px; min-height: 48px; justify-content: flex-start;
+            width: 100%; box-sizing: border-box;
+            background: transparent !important; color: white !important;
+            border: 1px solid transparent; border-left: 4px solid transparent;
+            border-radius: 7px; box-shadow: none; padding: 0 .8rem;
+            transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+        }}
+        [data-testid="stSidebar"] button p,
+        [data-testid="stSidebar"] button span {{
+            color: white !important; font-weight: 600;
+        }}
+        [data-testid="stSidebar"] button span[data-testid="stIconMaterial"] {{
+            flex: 0 0 auto;
+            display: inline-flex;
+            width: 1.5rem;
+            height: 1.5rem;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem !important;
+            line-height: 1 !important;
+            font-variation-settings: "FILL" 0, "wght" 500, "GRAD" 0, "opsz" 24 !important;
+        }}
+        [data-testid="stSidebar"] .st-key-sidebar-logo-home button {{
+            min-height: 64px;
+            background-image: url("data:image/png;base64,{logo_branco}") !important;
+            background-repeat: no-repeat !important;
+            background-position: {posicao_logo_sidebar} 42% !important;
+            background-size: 2.25rem 2.25rem !important;
+            padding-left: {recuo_logo_sidebar} !important;
+        }}
+        [data-testid="stSidebar"] .st-key-sidebar-logo-home button p {{
+            margin: 0 !important;
+            text-align: left !important;
+            white-space: pre-line !important;
+            font-family: "Arial Narrow", "Segoe UI", sans-serif !important;
+            font-size: .68rem !important;
+            font-weight: 800 !important;
+            line-height: 1.15 !important;
+            letter-spacing: .045em;
+        }}
+        [data-testid="stSidebar"] .st-key-sidebar-logo-home button p::first-line {{
+            letter-spacing: .075em;
+        }}
+        [data-testid="stSidebar"] button:hover {{
+            background: {cor_sidebar_ativa} !important; border-color: transparent !important;
+            border-left-color: {cor_acento_sidebar} !important;
+        }}
+        [data-testid="stSidebar"] button[kind="primary"] {{
+            background: {cor_sidebar_ativa} !important; color: white !important;
+            border-color: transparent !important; border-left: 4px solid {cor_acento_sidebar} !important;
+            font-weight: 750;
+        }}
+        [data-testid="stSidebar"] .st-key-sidebar-logo-home button,
+        [data-testid="stSidebar"] .st-key-sidebar-logo-home button:hover,
+        [data-testid="stSidebar"] .st-key-sidebar-logo-home button[kind="primary"] {{
+            background-image: url("data:image/png;base64,{logo_branco}") !important;
+            background-repeat: no-repeat !important;
+            background-position: {posicao_logo_sidebar} 42% !important;
+            background-size: 2.25rem 2.25rem !important;
+            padding-left: {recuo_logo_sidebar} !important;
+        }}
+        [data-testid="stSidebar"] button:focus-visible {{
+            outline: 3px solid {cor_acento_sidebar} !important; outline-offset: 2px !important;
+            box-shadow: 0 0 0 1px {verde_escuro} !important;
+        }}
+        @media (max-width: 700px) {{
+            .stApp {{ --app-sidebar-width: {largura_sidebar_mobile}; }}
+            [data-testid="stSidebar"] {{
+                width: {largura_sidebar_mobile} !important;
+                min-width: {largura_sidebar_mobile} !important;
+                flex-basis: {largura_sidebar_mobile} !important;
+                transition: none;
+            }}
+            [data-testid="stSidebar"] > div {{ padding-top: .4rem; }}
+        }}
+        @media (prefers-reduced-motion: reduce) {{
+            [data-testid="stSidebar"], [data-testid="stSidebar"] button {{ transition: none; }}
         }}
         .block-container {{ max-width: 1280px; padding: 1.5rem 2rem 3rem; }}
         .dashboard-banner {{
@@ -89,6 +228,18 @@ def renderizar_estilos():
         }}
         div[data-testid="stButton"] > button:hover {{ background: {verde};
             color: white; border: 0; }}
+        [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {{
+            gap: {espacamento_itens_sidebar} !important;
+        }}
+        [data-testid="stSidebar"] div[data-testid="stButton"] > button {{
+            height: {altura_botao_sidebar} !important;
+            min-height: {altura_botao_sidebar} !important;
+        }}
+        [data-testid="stSidebar"] .st-key-sidebar-logo-home button {{
+            height: {altura_logo_sidebar} !important;
+            min-height: {altura_logo_sidebar} !important;
+        }}
+        {estilo_logo_recolhida}
         .research-intro {{ background: #F2F2F2; border-left: 6px solid {verde};
             border-radius: 14px; padding: 1.5rem 1.7rem; margin: 1rem 0 1.4rem;
             box-shadow: 0 5px 18px rgba(24, 58, 42, .06); }}
@@ -162,7 +313,7 @@ def renderizar_estilos():
 
 
 def carregar_dados():
-    # Centraliza o tratamento de erro durante a leitura da planilha.
+    """Carrega os dados e mostra uma mensagem útil se a fonte falhar."""
     try:
         dados = modulo_dados.carregar_dados()
     except Exception as erro:
@@ -172,9 +323,36 @@ def carregar_dados():
 
 
 def renderizar_navegacao(atual):
-    # Monta os botões laterais e troca de rota ao selecionar uma seção.
+    """Desenha o menu lateral e destaca a seção que está aberta."""
+    expandida = st.session_state.get("sidebar_expandida", False)
     with st.sidebar:
-        st.image(str(_logo_path), width=190)
+        if st.button(
+            "INSTITUTO FEDERAL  \nCeará",
+            key="sidebar-logo-home",
+            type="secondary",
+            use_container_width=True,
+        ):
+            st.switch_page(PAGINAS["Apresentação"])
+
+        if st.button(
+            "Recolher menu" if expandida else "Expandir menu",
+            key="alternar-sidebar",
+            icon=(
+                ":material/keyboard_double_arrow_left:"
+                if expandida
+                else ":material/keyboard_double_arrow_right:"
+            ),
+            use_container_width=True,
+        ):
+            st.session_state["sidebar_expandida"] = not expandida
+            st.rerun()
+
+        st.markdown(
+            """
+            <p class="sidebar-nav-label">Seções</p>
+            """,
+            unsafe_allow_html=True,
+        )
         for nome, pagina in PAGINAS.items():
             if st.button(
                 nome,
@@ -187,6 +365,7 @@ def renderizar_navegacao(atual):
 
 
 def _cores_graficos():
+    """Fornece as cores de séries usadas nos gráficos por sexo."""
     cores = {
         "Feminino": azul,
         "Masculino": verde,
@@ -195,73 +374,41 @@ def _cores_graficos():
     return cores
 
 
-def pagina_inicio():
-    inicio.renderizar(navegar)
-
-
 def pagina_apresentacao():
-    st.title("Apresentação")
-    st.markdown(
-        """
-        <div class="research-intro">
-            <h2>Observatório de estudantes do PPGCC</h2>
-            <p>Este painel integra uma pesquisa PIBITI sobre a trajetória de estudantes
-            da pós-graduação e a evasão no Programa de Pós-Graduação em Ciência da
-            Computação (PPGCC), com análise por sexo.</p>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-    objetivo, dados, leitura = st.columns(3, gap="medium")
-    with objetivo:
-        st.subheader("Objetivo")
-        st.write(
-            "Acompanhar indicadores de matrícula, permanência, conclusão e saída "
-            "para apoiar a leitura da trajetória acadêmica dos estudantes."
-        )
-    with dados:
-        st.subheader("Dados e recortes")
-        st.write(
-            "Os gráficos anuais contam estudantes únicos por ano e apresentam "
-            "recortes por sexo e cor/raça quando essa informação está disponível. "
-            "A página de situação conta registros de matrícula."
-        )
-    with leitura:
-        st.subheader("Como interpretar")
-        st.write(
-            "As contagens anuais representam presença na trajetória registrada, "
-            "não uma taxa de evasão. Consulte a Legenda para as definições de cada "
-            "situação; dados ausentes ou não reconhecidos aparecem como Outros."
-        )
-    st.info(
-        "Os dados são apresentados de forma agregada. As categorias refletem os "
-        "status e as datas existentes na planilha de origem."
-    )
+    """Renderiza a página pública de entrada e apresentação do projeto."""
+    inicio.renderizar(PAGINAS)
 
 
 def pagina_legenda():
+    """Abre as definições das situações e dos termos usados no painel."""
     legenda.renderizar()
 
 
+def pagina_portal_divas():
+    """Protege o acesso ao Portal DIVAS durante o teste do login."""
+    if not autenticacao.exigir_autenticacao():
+        return
+    portal_divas.renderizar()
+
+
 def pagina_visao_geral():
+    """Carrega a fonte e apresenta o gráfico anual interativo."""
     dados = carregar_dados()
     visao_geral.renderizar(dados, verde, _cores_graficos())
 
 
 def pagina_situacao_matricula():
+    """Carrega a fonte e apresenta os totais por situação de matrícula."""
     dados = carregar_dados()
     matriculas.renderizar(dados)
 
 
 def criar_paginas():
-    # Registra uma rota própria para cada seção do aplicativo.
+    # Mantém os nomes do menu associados às rotas nativas do Streamlit.
     return {
-        "Início": st.Page(
-            pagina_inicio, title="Início", icon=":material/home:", default=True
-        ),
         "Apresentação": st.Page(
             pagina_apresentacao, title="Apresentação", icon=":material/chat_bubble:",
-            url_path="apresentacao",
+            url_path="apresentacao", default=True,
         ),
         "Legenda": st.Page(
             pagina_legenda, title="Legenda", icon=":material/menu_book:",
@@ -275,42 +422,45 @@ def criar_paginas():
             pagina_situacao_matricula, title="Situação de Matrícula",
             icon=":material/fact_check:", url_path="situacao-de-matricula",
         ),
+        "Portal DIVAS": st.Page(
+            pagina_portal_divas, title="Portal DIVAS", icon=":material/diversity_3:",
+            url_path="portal-divas",
+        ),
     }
 
 
 
 def main():
-    # Inicializa o roteamento nativo e a navegação lateral personalizada.
+    """Configura a navegação pública e executa a página que foi selecionada."""
     global PAGINAS
 
     st.set_page_config(
         page_title=config.SITE_CONFIG["title"],
         page_icon=config.SITE_CONFIG["icon"],
         layout="wide",
-        initial_sidebar_state="auto",
+        initial_sidebar_state="expanded",
     )
     PAGINAS = criar_paginas()
-    renderizar_estilos()
     atual = st.navigation(list(PAGINAS.values()), position="hidden")
-
-    # As demais seções só podem ser abertas depois do login nesta sessão.
-    if atual.title != "Início" and not st.session_state.get("autenticado", False):
-        st.switch_page(PAGINAS["Início"])
+    st.session_state.setdefault("sidebar_expandida", False)
+    rota_anterior = st.session_state.get("rota_atual")
+    if atual.title == "Portal DIVAS":
+        if rota_anterior != "Portal DIVAS":
+            # Uma nova entrada na seção apresenta o modal se não autenticou.
+            st.session_state.pop("portal_divas_login_dispensado", None)
+    elif (
+        rota_anterior == "Portal DIVAS"
+        and not st.session_state.get("portal_divas_autenticado", False)
+    ):
+        # A troca de rota encerra o modal até a próxima entrada no DIVAS.
+        st.session_state["portal_divas_login_dispensado"] = True
+    st.session_state["rota_atual"] = atual.title
+    renderizar_estilos(
+        sidebar_expandida=st.session_state["sidebar_expandida"],
+        tema_divas=atual.title == "Portal DIVAS",
+    )
 
     renderizar_navegacao(atual)
-
-    if atual.title == "Início":
-        st.markdown(
-            """
-            <style>
-            [data-testid="stHeader"],
-            section[data-testid="stSidebar"],
-            [data-testid="stSidebarCollapsedControl"],
-            [data-testid="stExpandSidebarButton"] { display: none !important; }
-            </style>
-            """,
-            unsafe_allow_html=True,
-        )
 
     atual.run()
 

@@ -1,14 +1,16 @@
-"""Painel de resumo geral dos alunos."""
+"""Resumo de matrículas por situação, com tabelas e gráfico por sexo."""
 
 import altair as alt
 import streamlit as st
 
 
 def _numero(valor):
+    """Formata contagens inteiras com separador de milhar usado no painel."""
     return f"{valor:,}".replace(",", ".")
 
 
 def _cartao(titulo, total, feminino, masculino):
+    """Monta a tabela compacta de totais usada em cada indicador da página."""
     return (
         '<section class="test-summary-table-wrap">'
         f'<h3>{titulo}</h3><table class="test-summary-table"><thead><tr>'
@@ -19,7 +21,7 @@ def _cartao(titulo, total, feminino, masculino):
 
 
 def _grafico_situacoes(df):
-    # Gráfico com a quantidade de registros por situação e sexo.
+    """Compara o número de matrículas em cada situação e sexo."""
     ordem = ["Cancelado", "Abandono", "Trancado", "Matriculado", "Concludente", "Formado", "Outros"]
     return (
         alt.Chart(df)
@@ -46,7 +48,7 @@ def _grafico_situacoes(df):
 
 
 def renderizar(dados):
-    # Tabelas e gráfico da página Situação de Matrícula.
+    """Exibe totais agregados e a distribuição de registros por situação."""
     situacoes = dados["situacoes_matricula"]
 
     def somar(categorias=None):

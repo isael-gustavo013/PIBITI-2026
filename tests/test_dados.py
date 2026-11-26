@@ -1,3 +1,5 @@
+"""Testes das regras de classificação, download e preparação dos dados."""
+
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -9,6 +11,8 @@ import ppconfig as config
 
 
 class ClassificacaoSituacaoTest(unittest.TestCase):
+    """Confere a padronização de status e a consistência dos resumos."""
+
     def test_reconhece_variacoes_de_status(self):
         casos = {
             "Cancelou": "Cancelamento voluntário",
@@ -70,6 +74,8 @@ class ClassificacaoSituacaoTest(unittest.TestCase):
 
 
 class DownloadPlanilhaTest(unittest.TestCase):
+    """Verifica leitura remota, limites de coluna e mensagens de falha."""
+
     @patch("dados.requests.Session")
     def test_download_define_timeout_e_le_csv_com_separador(self, criar_sessao):
         sessao = criar_sessao.return_value.__enter__.return_value
@@ -118,6 +124,8 @@ class DownloadPlanilhaTest(unittest.TestCase):
 
 
 class PipelineDadosTest(unittest.TestCase):
+    """Valida as séries anuais e o reaproveitamento do cache de dados."""
+
     def test_prepara_series_anuais_e_usa_cache(self):
         df = pd.DataFrame(
             {
